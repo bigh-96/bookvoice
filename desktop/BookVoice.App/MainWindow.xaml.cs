@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
     // of the (0, 0, MinWidth, MinHeight) placeholder (audit C-8).
     private WindowBounds? _lastNormalBounds;
     private bool _isClosing;
+    private bool _closeRequested;
 
     public MainWindow()
     {
@@ -52,6 +53,7 @@ public sealed partial class MainWindow : Window
         {
             // Runtime monitor changes (laptop dock, screen swap) can move
             // the window off-screen; clamp on the next Changed event.
+            AppWindow.Closing += OnAppWindowClosing;
             AppWindow.Changed += OnAppWindowChanged;
         }
     }
@@ -620,32 +622,9 @@ public sealed partial class MainWindow : Window
             }
             else
             {
-                _pendingBookPath = request;
+                _pendingBookPath = bookPath;
             }
         });
-    }
-
-    private string? TryTakeInstanceRequest()
-    {
-        if (_runtimeDir.Length == 0)
-        {
-            return null;
-        }
-        var path = AppPaths.InstanceRequestPath(_runtimeDir);
-        try
-        {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-            var book = document.RootElement.TryGetProperty("book", out var value)
-                && value.ValueKind == JsonValueKind.String
-                ? value.GetString()
-                : null;
-            File.Delete(path);
-            return book;
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException)
-        {
-            return null;
-        }
     }
 
     private void RaiseWindow()
@@ -683,13 +662,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnClosed()
-    {
-        _isClosing = true;
-        SavePlacement();
-        _host?.Dispose();
-        _host = null;
-    }
 
     private static bool IsAllowedExternalScheme(string? scheme)
     {
@@ -706,6 +678,53 @@ public sealed partial class MainWindow : Window
             _ => false,
         };
     }
+    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_isClosing)
+        {
+            return;
+        }
+        args.Cancel = true;
+        if (_closeRequested)
+        {
+            return;
+        }
+        _closeRequested = true;
+        SavePlacement();
+        var host = _host;
+        _host = null;
+        if (host is not null)
+        {
+            try
+            {
+                await Task.Run(host.Dispose);
+            }
+            catch (Exception ex)
+            {
+                ShellLog.Write($"backend shutdown failed: {ex.Message}");
+            }
+        }
+        _isClosing = true;
+        Close();
+    }
+
+    private void OnClosed()
+    {
+        _isClosing = true;
+        if (_closeRequested)
+        {
+            return;
+        }
+        _closeRequested = true;
+        SavePlacement();
+        var host = _host;
+        _host = null;
+        if (host is not null)
+        {
+            _ = Task.Run(host.Dispose);
+        }
+    }
+
 
     private void SavePlacement()
     {
@@ -717,13 +736,6 @@ public sealed partial class MainWindow : Window
             && presenter.State == OverlappedPresenterState.Maximized;
         if (maximized)
         {
-            // Audit finding C-8: persist the user's last non-maximized
-            // rect (tracked in OnAppWindowChanged while not maximized)
-            // instead of the (0, 0, MinWidth, MinHeight) placeholder,
-            // which would make the next launch open at the floor size.
-            // Fall back to the prior persisted rect if we have not
-            // observed a non-maximized position in this session (the
-            // user opened the app already maximized).
             var restore = _lastNormalBounds
                 ?? WindowPlacement.Load(_runtimeDir)
                 ?? new WindowBounds(0, 0, MinWidth, MinHeight, Maximized: false);
