@@ -1438,9 +1438,9 @@ def import_bookvoice_path(path: Path, filename: str) -> dict:
 
 
 def start_preparation(book_id: str, voice_id: str | None, language_id: str) -> dict:
-    if book_id in _books_replacing:
-        raise ValueError("Book is being replaced or deleted; try again shortly.")
     with _lock:
+        if book_id in _books_replacing:
+            raise ValueError("Book is being replaced or deleted; try again shortly.")
         return _start_preparation_locked(book_id, voice_id, language_id)
 
 
