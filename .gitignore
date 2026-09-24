@@ -81,3 +81,5 @@ backend/data-e2e/
 # WinUI desktop shell build output
 desktop/BookVoice.App/bin/
 desktop/BookVoice.App/obj/
+desktop/BookVoice.App.Tests/bin/
+desktop/BookVoice.App.Tests/obj/
