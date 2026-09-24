@@ -7,7 +7,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from services.path_utils import (
     MAX_NARRATION_TEXT_CHARS,
-    MAX_PAGE_INDEX,
     validate_narration_text_length,
     validate_page_index,
 )

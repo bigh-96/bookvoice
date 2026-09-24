@@ -10,7 +10,6 @@ by a slow ffmpeg-backed upload.
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 import time
 import unittest
@@ -55,7 +54,7 @@ class UploadVoiceOffLoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_upload_voice_releases_event_loop_during_ffmpeg(self) -> None:
         """A slow conversion must not block a concurrent coroutine."""
-        loop = asyncio.get_running_loop()
+        # The running loop is implicit in asyncio.to_thread scheduling.
 
         async def fast_health_check() -> float:
             """Should run while upload_voice's ffmpeg is sleeping."""

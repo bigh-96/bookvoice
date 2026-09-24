@@ -39,7 +39,6 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    import torch
     from transformers import AutoProcessor, Wav2Vec2ForCTC
 
     out_dir = Path(args.out) if args.out else ROOT / "backend" / "data" / "models" / "alignment" / args.language

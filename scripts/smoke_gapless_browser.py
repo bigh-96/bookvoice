@@ -39,11 +39,9 @@ import argparse
 import io
 import json
 import math
-import os
 import socket
 import struct
 import sys
-import tempfile
 import threading
 import time
 import urllib.error
@@ -126,7 +124,8 @@ class StubHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         length = int(self.headers.get("Content-Length", "0") or 0)
-        body = self.rfile.read(length) if length else b""
+        if length:
+            self.rfile.read(length)
         if self.path == "/api/tts/narrate-stream":
             self._stream_ndjson()
             return

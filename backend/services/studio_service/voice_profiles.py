@@ -12,7 +12,6 @@ import threading
 from pathlib import Path
 
 from . import manifest as _manifest
-from .media import _extract_edit_audio, _run_media_tool
 from . import media as _media
 
 

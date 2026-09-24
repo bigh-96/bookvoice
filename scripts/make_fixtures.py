@@ -14,7 +14,6 @@ identical inputs. Rerun after editing the corpus.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import struct
 import sys

@@ -5,11 +5,9 @@ import copy
 import os
 import re
 import threading
-import time
 from pathlib import Path
 
 from . import manifest as _manifest
-from .voice_profiles import _source_record
 
 
 def _is_cancelled(event: threading.Event | None) -> bool:

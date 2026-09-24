@@ -26,11 +26,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import socket
-import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.error
@@ -214,7 +211,7 @@ def _load_vendored_axe() -> bytes:
             "Run `python scripts/vendor/fetch.py axe-core` to fetch it."
         )
     payload = path.read_bytes()
-    digest = _axe_vendor.verify_axe(payload)
+    _axe_vendor.verify_axe(payload)
     return payload
 
 

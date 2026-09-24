@@ -2,7 +2,6 @@ import os
 import asyncio
 import edge_tts
 import subprocess
-import shutil
 
 # Output directory for the committed, preloaded default voices.
 # build.py copies this into dist/data/default_voices, and the backend seeds

@@ -1,7 +1,6 @@
 """Standalone Studio narration: typed text → immutable WAV output."""
 from __future__ import annotations
 
-import copy
 import os
 import re
 import threading

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import torch
 
-from services.config_service import app_version, config_value
+from services.config_service import config_value
 from services.path_utils import validate_voice_id
 
 from . import queue as _queue

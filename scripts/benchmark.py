@@ -109,7 +109,8 @@ def _run_mock_phase(tts, phase: str, text: str = PAGE_TEXT) -> dict:
         patch.object(tts.model, "_data_dirs", return_value=(mock_data, mock_data, mock_data)),
         patch("os.makedirs"),
     )
-    started = [p.__enter__() for p in patches]
+    for patch_obj in patches:
+        patch_obj.__enter__()
     try:
         tts.narrate_text(text, "bench", 0)
     finally:

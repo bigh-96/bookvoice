@@ -27,13 +27,10 @@ import argparse
 import json
 import os
 import signal
-import socket
 import subprocess
 import sys
 import time
 import traceback
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 if str(os.path.dirname(os.path.abspath(__file__))) not in sys.path:
@@ -50,7 +47,6 @@ import port_state  # noqa: E402  - imported after path insertion above
 # port_state is a sibling helper for the sticky-port file shared
 # between launch.py and serve_bookvoice.py.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import port_state  # noqa: E402  - inserted path above
 
 STATE_SCHEMA = 1
 READY_TIMEOUT_S = 300

@@ -7,8 +7,6 @@ is invoked from the app lifespan and walks every project on disk.
 from __future__ import annotations
 
 import re
-import time
-from pathlib import Path
 
 from . import manifest as _manifest
 

@@ -434,7 +434,6 @@ class DesktopBuildTests(unittest.TestCase):
             build.stage_desktop()
 
     def test_stage_desktop_uses_msbuild_publish_properties(self):
-        project = ROOT / "desktop" / "BookVoice.App" / "BookVoice.App.csproj"
         with tempfile.TemporaryDirectory() as temp_dir:
             dist = Path(temp_dir)
             old_dist = build.DIST

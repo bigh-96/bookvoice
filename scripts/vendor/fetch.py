@@ -25,7 +25,6 @@ from axe import (  # noqa: E402  - import after sys.path tweak
     AXE_SHA256,
     AXE_SOURCE_URL,
     VENDOR_DIR,
-    expected_hash_path,
     expected_path,
     write_hash_file,
 )

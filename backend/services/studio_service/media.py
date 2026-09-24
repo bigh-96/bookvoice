@@ -6,7 +6,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shutil
 import struct
 import tempfile
@@ -135,7 +134,7 @@ def _create_video_preview(source: Path, target: Path) -> None:
 def _waveform_peaks(path: Path, buckets: int = 800) -> list[float]:
     try:
         with wave.open(str(path), "rb") as source:
-            channels = source.getnchannels()
+            # The waveform sampler handles each sample below.
             width = source.getsampwidth()
             frames = source.getnframes()
             if width != 2 or frames <= 0:

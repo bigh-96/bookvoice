@@ -5,7 +5,6 @@ import copy
 import shutil
 import time
 import uuid
-from pathlib import Path
 
 from . import manifest as _manifest
 

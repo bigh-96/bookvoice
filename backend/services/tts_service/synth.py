@@ -31,7 +31,6 @@ from services.path_utils import (
     validate_narration_text_length,
     validate_page_index,
     validate_session_id,
-    validate_text_length,
     validate_voice_id,
 )
 
@@ -39,7 +38,6 @@ from . import model as _model
 from .queue import (
     GenerationCancellation,
     GenerationCancelled,
-    TtsPriority,
     _current_generation,
     _raise_if_cancelled,
 )
