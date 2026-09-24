@@ -302,6 +302,27 @@ class BootstrapperContractTests(unittest.TestCase):
             download_mock.assert_called_once()
             self.assertEqual(download_mock.call_args.args[0], f"{source}/missing.file")
             self.assertEqual(download_mock.call_args.args[1], target / "missing.file")
+    def test_chunked_manifest_is_bounded_before_json_parse(self):
+        class Response:
+            length = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _size=-1):
+                return b"x" * (setup_bootstrapper.MAX_MANIFEST_BYTES + 1)
+
+        with patch.object(
+            setup_bootstrapper.urllib.request,
+            "urlopen",
+            return_value=Response(),
+        ):
+            with self.assertRaises(RuntimeError):
+                setup_bootstrapper.fetch_manifest("https://example.test/manifest.json")
+
 
 
 class ReleaseManifestLauncherAssetTests(unittest.TestCase):

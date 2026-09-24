@@ -204,13 +204,15 @@ def download(url: str, target: Path, expected: dict, progress=None, cancel_event
 
 def fetch_manifest(manifest_url: str) -> dict:
     with urllib.request.urlopen(manifest_url, timeout=30) as response:
-        # Cap the body so a multi-GB response cannot OOM the JSON parser.
         if response.length is not None and response.length > MAX_MANIFEST_BYTES:
             raise RuntimeError(
                 f"Manifest payload {response.length} bytes exceeds "
                 f"limit of {MAX_MANIFEST_BYTES}."
             )
-        return json.load(response)
+        payload = response.read(MAX_MANIFEST_BYTES + 1)
+        if len(payload) > MAX_MANIFEST_BYTES:
+            raise RuntimeError(f"Manifest payload exceeds limit of {MAX_MANIFEST_BYTES} bytes.")
+        return json.loads(payload)
 
 
 def resolve_latest_tag() -> str:
