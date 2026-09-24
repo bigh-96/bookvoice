@@ -87,7 +87,9 @@ class UpdateRouteContractTests(unittest.TestCase):
         start.assert_called_once_with("2.7.0")
 
     def test_install_conflicts_when_nothing_has_been_staged(self):
-        with patch.object(update_service, "supported", return_value=True):
+        with patch.object(update_service, "supported", return_value=True), patch.object(
+            update_service, "app_version", return_value="2.6.3"
+        ):
             response = self.client.post("/api/updates/install", json={"version": "2.7.0"})
         self.assertEqual(response.status_code, 409)
 
@@ -95,7 +97,9 @@ class UpdateRouteContractTests(unittest.TestCase):
         staged = Path(self.temp.name) / "updates" / "2.7.0" / update_service.LAUNCHER_ASSET
         staged.parent.mkdir(parents=True)
         staged.write_bytes(b"installer")
-        with patch.object(update_service, "supported", return_value=True):
+        with patch.object(update_service, "supported", return_value=True), patch.object(
+            update_service, "app_version", return_value="2.6.3"
+        ):
             with patch.object(update_service.threading, "Thread", return_value=MagicMock()):
                 response = self.client.post(
                     "/api/updates/install", json={"version": "2.7.0"}
