@@ -105,14 +105,14 @@
         </Grid>
 
         <!-- The app itself, served by the local backend. The default
-             background matches the Aurora Ink dark stage color from the web
-             tokens so the WebView never flashes light before first paint.
-             KEEP IN SYNC with frontend/src/styles/tokens.css
-             bg for [data-palette="paper"][data-mode="dark"]. -->
+             background matches the frontend Night background token so the WebView
+             never flashes light before first paint. KEEP IN SYNC with
+             frontend/src/styles/tokens.css; tests/test_desktop_theme_parity.py
+             guards this contract in CI. -->
         <Grid x:Name="ContentPanel" Visibility="Collapsed">
             <WebView2
                 x:Name="Web"
-                DefaultBackgroundColor="#0D0D17" />
+                DefaultBackgroundColor="#161513" />
         </Grid>
 
     </Grid>
