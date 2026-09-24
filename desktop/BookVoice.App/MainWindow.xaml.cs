@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
     private bool _isClosing;
     private Task? _closeTask;
     private readonly UiOperationQueue _uiOperations = new();
+    private readonly UiRetryGate _retryGate = new();
 
     public MainWindow()
     {
@@ -591,20 +592,35 @@ public sealed partial class MainWindow : Window
         return firstLine;
     }
 
-    private void OnRetryClick(object sender, RoutedEventArgs e)
+    private async void OnRetryClick(object sender, RoutedEventArgs e)
     {
-        // Audit finding C-19: unsubscribe events before disposing so
-        // an in-flight RunAsync task can't dispatch to a stale _host.
-        // Dispose calls Stop which cancels the CTS, but the event
-        // handlers are still wired to this MainWindow.
-        if (_host is not null)
+        if (_isClosing || !_retryGate.TryBegin())
         {
-            _host.StatusChanged -= OnStatus;
-            _host.BecameReady -= OnReady;
-            _host.Failed -= OnFailed;
-            _host.Dispose();
-            _host = null;
+            return;
         }
+        RetryButton.IsEnabled = false;
+        var host = _host;
+        _host = null;
+        if (host is not null)
+        {
+            host.StatusChanged -= OnStatus;
+            host.BecameReady -= OnReady;
+            host.Failed -= OnFailed;
+            try
+            {
+                await Task.Run(host.Dispose);
+            }
+            catch (Exception ex)
+            {
+                ShellLog.Write($"backend retry shutdown failed: {ex.Message}");
+            }
+        }
+        if (_isClosing)
+        {
+            return;
+        }
+        _retryGate.End();
+        RetryButton.IsEnabled = true;
         StartBackend();
     }
 

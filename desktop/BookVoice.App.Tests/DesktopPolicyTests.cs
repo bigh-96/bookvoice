@@ -119,6 +119,16 @@ public sealed class DesktopPolicyTests
         });
         Assert.Equal(new[] { 2 }, ran);
     }
+
+    [Fact]
+    public void Retry_gate_allows_one_replacement_at_a_time()
+    {
+        var gate = new BookVoice.App.UiRetryGate();
+        Assert.True(gate.TryBegin());
+        Assert.False(gate.TryBegin());
+        gate.End();
+        Assert.True(gate.TryBegin());
+    }
     private static string CurrentSid() =>
         System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 

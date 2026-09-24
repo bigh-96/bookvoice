@@ -19,6 +19,7 @@
     <Compile Include="../BookVoice.App/Backend/BackendOutcomePolicy.cs" Link="BackendOutcomePolicy.cs" />
     <Compile Include="../BookVoice.App/Backend/ShellLog.cs" Link="ShellLog.cs" />
     <Compile Include="../BookVoice.App/UiOperationQueue.cs" Link="UiOperationQueue.cs" />
+    <Compile Include="../BookVoice.App/UiRetryGate.cs" Link="UiRetryGate.cs" />
     <Compile Include="../BookVoice.App/Backend/AppPaths.cs" Link="AppPaths.cs" />
   </ItemGroup>
 </Project>
