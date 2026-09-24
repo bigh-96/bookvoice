@@ -17,8 +17,13 @@ MAX_EPUB_EXPANDED_BYTES = 64 * 1024 * 1024
 MAX_EPUB_COMPRESSION_RATIO = 200
 
 _SENTENCE_BOUNDARY = re.compile(r"[.!?…]+(?:[\"'”’)\]]*)?\s+")
-_XML_ENTITY_DECLARATION = re.compile(r"<!ENTITY\b|&([A-Za-z_:][\w:.-]+);", re.IGNORECASE)
+_XML_ENTITY_DECLARATION = re.compile(r"<!ENTITY\b", re.IGNORECASE)
+_XML_NAMED_ENTITY_REFERENCE = re.compile(
+    r"&(?!amp;|lt;|gt;|quot;|apos;|#[0-9]+;|#x[0-9a-f]+;)[A-Za-z_:][\w:.-]*;",
+    re.IGNORECASE,
+)
 _XML_INTERNAL_SUBSET = re.compile(r"<!DOCTYPE\b[^>]*\[", re.IGNORECASE | re.DOTALL)
+_XML_DECLARED_ENCODING = re.compile(r"<\?xml[^>]*encoding\s*=\s*['\"]([^'\"]+)", re.IGNORECASE)
 
 def _validate_epub_archive(bundle: zipfile.ZipFile) -> None:
     infos = [info for info in bundle.infolist() if not info.is_dir()]
@@ -176,14 +181,18 @@ def _decode_text(payload: bytes) -> str:
         raise ValueError(
             "The text file uses an encoding this app cannot read."
         ) from exc
+
+
 def _decode_xml(payload: bytes) -> str:
     if payload.startswith((b"\xff\xfe", b"\xfe\xff")):
         return payload.decode("utf-16")
     if payload.startswith((b"<\x00?\x00", b"\x00<\x00?")):
         return payload.decode("utf-16")
     if payload.startswith(b"\xef\xbb\xbf"):
-        return payload.decode("utf-8-sig")
-    return payload.decode("utf-8")
+        payload = payload[3:]
+    declaration = payload[:512].decode("ascii", errors="ignore")
+    match = _XML_DECLARED_ENCODING.search(declaration)
+    return payload.decode(match.group(1) if match else "utf-8", errors="strict")
 
 
 def _parse_xml(payload: bytes) -> ElementTree.Element:
@@ -194,7 +203,11 @@ def _parse_xml(payload: bytes) -> ElementTree.Element:
         text = _decode_xml(payload)
     except UnicodeDecodeError as exc:
         raise ValueError("The book's XML encoding is malformed.") from exc
-    if _XML_ENTITY_DECLARATION.search(text) or _XML_INTERNAL_SUBSET.search(text):
+    if (
+        _XML_ENTITY_DECLARATION.search(text)
+        or _XML_NAMED_ENTITY_REFERENCE.search(text)
+        or _XML_INTERNAL_SUBSET.search(text)
+    ):
         raise ValueError("The book's XML contains entity declarations.")
     try:
         return ElementTree.fromstring(payload)
