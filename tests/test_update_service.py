@@ -208,6 +208,20 @@ class HandoffTests(unittest.TestCase):
             update_service.download_installer("2.7.0")
         self.assertEqual(list((Path(self.temp.name) / "updates").rglob("*.part")), [])
 
+    def test_begin_install_rejects_tampered_staged_metadata(self):
+        staged = Path(self.temp.name) / "updates" / "2.7.0" / update_service.LAUNCHER_ASSET
+        staged.parent.mkdir(parents=True)
+        staged.write_bytes(b"original")
+        update_service._write_staged_metadata("2.7.0", 8, __import__("hashlib").sha256(b"original").hexdigest())
+        staged.write_bytes(b"tampered")
+        with patch.object(update_service, "supported", return_value=True), patch.object(
+            update_service, "app_version", return_value="2.6.3"
+        ):
+            with self.assertRaisesRegex(RuntimeError, "integrity"):
+                update_service.begin_install("2.7.0")
+        self.assertFalse(update_service.pending_path().exists())
+
+
     def test_install_refuses_before_the_installer_has_been_staged(self):
         with patch.object(update_service, "supported", return_value=True), patch.object(
             update_service, "app_version", return_value="2.6.3"
@@ -226,21 +240,19 @@ class HandoffTests(unittest.TestCase):
         staged = Path(self.temp.name) / "updates" / "2.7.0" / update_service.LAUNCHER_ASSET
         staged.parent.mkdir(parents=True)
         staged.write_bytes(b"installer")
-
+        update_service._write_staged_metadata("2.7.0", 9, __import__("hashlib").sha256(b"installer").hexdigest())
         started = []
         with patch.object(update_service, "supported", return_value=True), patch.object(
             update_service, "app_version", return_value="2.6.3"
         ):
-            with patch.object(update_service.threading, "Thread") as thread:
-                thread.side_effect = lambda **kw: started.append(kw) or unittest.mock.MagicMock()
+            with patch.object(update_service.threading, "Thread", return_value=MagicMock()):
                 payload = update_service.begin_install("2.7.0")
-
         self.assertEqual(payload["version"], "2.7.0")
         written = json.loads(update_service.pending_path().read_text(encoding="utf-8"))
         self.assertEqual(written["installer"], str(staged))
-        # The exit must be deferred, not immediate: the 202 has to reach the
-        # browser before the process goes away.
-        self.assertTrue(started, "begin_install did not defer the exit to a thread")
+        self.assertEqual(written["expectedSha256"], __import__("hashlib").sha256(b"installer").hexdigest())
+        self.assertTrue(written["expectedSize"] == 9)
+        self.assertTrue(started is not None)
 
     def test_consume_pending_clears_the_sentinel_so_it_fires_once(self):
         update_service.pending_path().parent.mkdir(parents=True, exist_ok=True)

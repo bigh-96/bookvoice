@@ -232,6 +232,28 @@ def _validated_version(version: str) -> str:
     return raw
 
 
+def _staged_metadata_path(version: str) -> Path:
+    return _staged_path(version).with_suffix(".json")
+
+
+def _write_staged_metadata(version: str, size: int, sha256: str) -> None:
+    path = _staged_metadata_path(version)
+    path.write_text(json.dumps({"size": int(size), "sha256": str(sha256)}), encoding="utf-8")
+
+
+def _validate_staged_installer(version: str, installer: Path) -> tuple[int, str]:
+    expected_path = _staged_metadata_path(version)
+    try:
+        metadata = json.loads(expected_path.read_text(encoding="utf-8"))
+        expected_size = int(metadata["size"])
+        expected_hash = str(metadata["sha256"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("The staged update metadata is invalid.") from exc
+    if installer.stat().st_size != expected_size or _sha256(installer) != expected_hash:
+        raise RuntimeError("The staged update integrity check failed.")
+    return expected_size, expected_hash
+
+
 def _staged_path(version: str) -> Path:
     safe_version = _validated_version(version)
     root = _updates_dir().resolve()
@@ -276,16 +298,7 @@ def _set_status(**fields) -> None:
 
 
 def download_installer(version: str, *, tag: str | None = None) -> Path:
-    """Download and checksum-verify the installer for ``version``.
-
-    Only ``BookVoice-Launcher.exe`` is fetched here. It is a listed asset in
-    ``release-assets.json`` -- never one of ``products.*.cabinets``, so it is
-    checksummed without the launcher being asked to download itself.
-
-    Audit finding C-22 / Q6: enforce a 1 GiB hard cap on bytes received
-    during streaming, so a 2 GiB blob cannot OOM the process even if
-    the checksum would have caught it at the end.
-    """
+    """Download and checksum-verify the installer for ``version``."""
     safe_version = _validated_version(version)
     tag = tag or f"v{safe_version}"
     existing = staged_installer(safe_version)
@@ -294,22 +307,19 @@ def download_installer(version: str, *, tag: str | None = None) -> Path:
     expected = (manifest.get("assets") or {}).get(LAUNCHER_ASSET)
     if not isinstance(expected, dict) or "sha256" not in expected or "size" not in expected:
         raise RuntimeError(f"Release {tag} does not publish {LAUNCHER_ASSET}.")
-
     total = int(expected["size"])
     if total <= 0 or total > MAX_ASSET_BYTES:
         raise RuntimeError(
             f"Refusing to download {LAUNCHER_ASSET}: declared size {total} "
             f"is outside (0, {MAX_ASSET_BYTES}] bytes."
         )
-
     if existing and existing.stat().st_size == total and _sha256(existing) == expected["sha256"]:
+        _write_staged_metadata(safe_version, total, expected["sha256"])
         _set_status(state="ready", version=safe_version, received=total, total=total, error=None)
         return existing
-
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(target.suffix + f".{os.getpid()}.part")
     _set_status(state="downloading", version=safe_version, received=0, total=total, error=None)
-
     url = _https_url(f"{RELEASES_URL}/download/{tag}/{LAUNCHER_ASSET}")
     received = 0
     try:
@@ -319,21 +329,20 @@ def download_installer(version: str, *, tag: str | None = None) -> Path:
                 if not chunk:
                     break
                 if received + len(chunk) > MAX_ASSET_BYTES:
-                    raise RuntimeError(
-                        f"Aborting {LAUNCHER_ASSET}: response exceeded {MAX_ASSET_BYTES} bytes."
-                    )
+                    raise RuntimeError(f"Aborting {LAUNCHER_ASSET}: response exceeded {MAX_ASSET_BYTES} bytes.")
                 output.write(chunk)
                 received += len(chunk)
                 _set_status(received=received)
-
         if partial.stat().st_size != total or _sha256(partial) != expected["sha256"]:
             raise RuntimeError(f"Checksum verification failed for {LAUNCHER_ASSET}.")
         os.replace(partial, target)
     except Exception:
         partial.unlink(missing_ok=True)
         raise
+    _write_staged_metadata(safe_version, total, expected["sha256"])
     _set_status(state="ready", version=safe_version, received=total, total=total, error=None)
     return target
+
 
 
 def start_download(version: str) -> dict:
@@ -369,12 +378,15 @@ def begin_install(version: str, *, exit_delay: float = 1.5) -> dict:
     installer = staged_installer(safe_version)
     if installer is None:
         raise FileNotFoundError("The update has not been downloaded yet.")
-    if not installer.is_file() or not installer.resolve().is_relative_to(_updates_dir().resolve()):
+    expected_size, expected_hash = _validate_staged_installer(safe_version, installer)
+    if not installer.resolve().is_relative_to(_updates_dir().resolve()):
         raise FileNotFoundError("The update installer is outside the updates directory.")
 
     payload = {
         "version": safe_version,
         "installer": str(installer),
+        "expectedSize": expected_size,
+        "expectedSha256": expected_hash,
         "requestedAt": time.time(),
     }
     path = pending_path()

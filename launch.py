@@ -83,17 +83,31 @@ def take_pending_update(data_dir: str) -> dict | None:
 
 
 def start_staged_installer(payload: dict) -> bool:
-    """Launch the staged installer detached so it outlives the app it replaces.
-
-    --reinstall is required: without it the launcher finds the existing install
-    and just starts it again, relaunching the old version instead of upgrading.
-    """
+    """Launch only the verified staged installer from the update sentinel."""
     installer = str((payload or {}).get("installer") or "")
-    if not installer or not os.path.isfile(installer):
+    try:
+        expected_size = int((payload or {}).get("expectedSize") or 0)
+    except (TypeError, ValueError):
+        return False
+    expected_hash = str((payload or {}).get("expectedSha256") or "")
+    if not installer or not expected_size or not expected_hash or not os.path.isfile(installer):
+        return False
+    try:
+        path = _Path(installer).resolve()
+        updates_root = (_Path(os.environ["DATA_DIR"]) / "updates").resolve()
+        if not path.is_relative_to(updates_root) or path.stat().st_size != expected_size:
+            return False
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected_hash:
+            return False
+    except (OSError, KeyError, ValueError):
         return False
     subprocess.Popen(
-        [installer, "--reinstall"],
-        cwd=os.path.dirname(installer),
+        [str(path), "--reinstall"],
+        cwd=str(path.parent),
         creationflags=0x00000008 | 0x00000200,  # DETACHED_PROCESS | NEW_PROCESS_GROUP
         close_fds=True,
     )
