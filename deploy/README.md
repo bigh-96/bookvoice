@@ -209,14 +209,9 @@ stays warm for a follow-up job. Raising it trades money for fewer cold starts.
 
 - **Weights live in a Volume, not the image.** Three gigabytes in an image layer
   means every code change rebuilds three gigabytes. `fetch_models` runs once.
-- **Staged inputs travel through the Volume.** Conversion writes its trimmed
-  source and target-voice clip under `DATA_DIR`, so the worker reads them at the
-  same absolute paths. The worker calls `reload()` before starting and
-  `commit()` when finished; the web side reloads before looking for the result.
-- **Remote progress is coarse.** Per-window conversion progress does not cross
-  the process boundary, so a remote job reports queued/running/complete rather
-  than a percentage. Cancellation does cross: cancelling a Studio job cancels
-  the worker, so you stop paying for output you discarded.
+- **Generation stays in the web container.** The local gateway reports normal
+  Studio job progress and honours cancellation in-process; there is no remote
+  worker, process-boundary progress, or remote cancellation hop.
 - **One container maximum.** The voice library and Studio projects are a single
   shared tree; Modal Volumes are last-write-wins on concurrent modification of
   the same file, so a second writer would corrupt project manifests.
