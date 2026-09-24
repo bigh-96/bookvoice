@@ -5,7 +5,6 @@ import ipaddress
 import os
 from urllib.parse import urlparse
 
-
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _TRUTHY = {"1", "true", "yes", "on"}
 
@@ -45,25 +44,49 @@ def public_origins() -> set[str]:
 
 
 def allow_private_origins() -> bool:
-    """Whether browsers elsewhere on the local network may call the API.
-
-    Off by default. The launcher turns it on when it is told to bind beyond
-    loopback, because a phone on the same Wi-Fi reaches the app at a private
-    address that changes with DHCP — enumerating exact origins would break the
-    next time the lease renews.
-    """
+    """Whether explicitly enabled LAN mode may match the request's own origin."""
     return str(os.environ.get("BOOKVOICE_ALLOW_PRIVATE_ORIGINS", "")).strip().lower() in _TRUTHY
 
 
 def _is_private_host(hostname: str) -> bool:
     try:
-        address = ipaddress.ip_address(hostname)
+        return ipaddress.ip_address(hostname).is_private or ipaddress.ip_address(hostname).is_link_local
     except ValueError:
-        # Not an IP: accept mDNS names and single-label hostnames, which cannot
-        # be registered on the public internet.
-        name = hostname.lower().rstrip(".")
-        return name.endswith(".local") or "." not in name
-    return bool(address.is_private or address.is_link_local)
+        return False
+
+
+def _origin_matches_request(
+    normalized_origin: str,
+    *,
+    request_scheme: str,
+    request_host: str,
+    forwarded_proto: str,
+    trust_proxy_headers: bool,
+) -> bool:
+    parsed = urlparse(normalized_origin)
+    expected_scheme = request_scheme.lower()
+    if trust_proxy_headers:
+        forwarded = str(forwarded_proto or "").split(",", 1)[0].strip().lower()
+        if forwarded in {"http", "https"}:
+            expected_scheme = forwarded
+    if parsed.scheme != expected_scheme:
+        return False
+    request_host_part = str(request_host or "").strip().lower()
+    if request_host_part.startswith("["):
+        request_host_part = request_host_part[1:].split("]", 1)[0]
+    else:
+        request_host_part = request_host_part.split(":", 1)[0]
+    if (parsed.hostname or "").lower() != request_host_part.rstrip("."):
+        return False
+    request_port = parsed.port
+    host_header = str(request_host or "").strip().lower()
+    if ":" in host_header and not host_header.startswith("["):
+        header_port = host_header.rsplit(":", 1)[1]
+    elif host_header.startswith("["):
+        header_port = host_header.rsplit(":", 1)[1] if ":" in host_header else ""
+    else:
+        header_port = ""
+    return str(request_port or ("443" if expected_scheme == "https" else "80")) == header_port
 
 
 def _request_host_is_loopbackish(host_header: str) -> bool:
@@ -98,34 +121,17 @@ def _matches_request_origin(
     forwarded_proto: str = "",
     trust_proxy_headers: bool = False,
 ) -> bool:
-    """Return whether Origin is the same origin that received the request.
-
-    Only direct loopback (or LAN, when deliberately bound beyond loopback)
-    requests qualify. ``X-Forwarded-Proto`` is honored only when the caller
-    says a trusted proxy set it: on an open port any client can forge the
-    header, and trusting it would let a plain-HTTP attacker claim HTTPS.
-    Hosted deployments behind a proxy must authenticate at the gate and list
-    their exact browser origin in ``BOOKVOICE_PUBLIC_ORIGIN`` instead.
-    """
+    """Return whether Origin exactly matches the request's own origin."""
     if not _request_host_is_loopbackish(request_host):
         return False
-    parsed = urlparse(normalized_origin)
-    request_host_part = str(request_host or "").strip().lower()
-    if request_host_part.startswith("["):
-        request_host_part = request_host_part[1:].split("]", 1)[0]
-    else:
-        request_host_part = request_host_part.split(":")[0]
-    if (parsed.hostname or "").lower() != request_host_part.rstrip("."):
-        return False
-    schemes = []
-    if trust_proxy_headers:
-        forwarded = str(forwarded_proto or "").split(",", 1)[0].strip().lower()
-        if forwarded in {"http", "https"}:
-            schemes.append(forwarded)
-    direct = str(request_scheme or "").strip().lower()
-    if direct in {"http", "https"} and direct not in schemes:
-        schemes.append(direct)
-    return parsed.scheme in schemes
+    return _origin_matches_request(
+        normalized_origin,
+        request_scheme=request_scheme,
+        request_host=request_host,
+        forwarded_proto=forwarded_proto,
+        trust_proxy_headers=trust_proxy_headers,
+    )
+
 
 def is_allowed_browser_origin(
     origin: str | None,
@@ -135,18 +141,12 @@ def is_allowed_browser_origin(
     forwarded_proto: str = "",
     trust_proxy_headers: bool = False,
 ) -> bool:
-    """Allow native requests, same-origin browsers, and configured origins."""
+    """Allow native requests, exact same-origin browsers, and configured origins."""
     if origin is None or not origin.strip():
         return True
     normalized = _normalize_origin(origin)
     if normalized is None:
         return False
-    parsed = urlparse(normalized)
-    if parsed.hostname in LOOPBACK_HOSTS:
-        # A loopback Origin is only same-origin when the request actually
-        # arrived on loopback. Otherwise any rebinding domain that resolves
-        # to 127.0.0.1 could mint a trusted Origin for this server.
-        return _request_host_is_loopbackish(request_host)
     if _matches_request_origin(
         normalized,
         request_scheme=request_scheme,
@@ -155,6 +155,4 @@ def is_allowed_browser_origin(
         trust_proxy_headers=trust_proxy_headers,
     ):
         return True
-    if normalized in public_origins():
-        return True
-    return allow_private_origins() and _is_private_host(parsed.hostname or "")
+    return normalized in public_origins()

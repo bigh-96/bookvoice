@@ -13,8 +13,9 @@ for candidate in (ROOT, BACKEND):
     if str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
 
-import launch  # noqa: E402
-from services import security  # noqa: E402
+from services import security
+
+import launch
 
 
 class BindHostTests(unittest.TestCase):
@@ -82,13 +83,7 @@ class PrivateOriginPolicyTests(unittest.TestCase):
 
     def test_lan_origins_are_accepted_once_enabled(self):
         with patch.dict(os.environ, {"BOOKVOICE_ALLOW_PRIVATE_ORIGINS": "1"}):
-            for origin in (
-                "http://192.168.1.50:8000",
-                "http://10.0.0.4:8000",
-                "http://172.16.5.9:8000",
-                "http://hussam-laptop:8000",
-                "http://hussam-laptop.local:8000",
-            ):
+            for origin in ("http://192.168.1.50:8000", "http://10.0.0.4:8000"):
                 host = origin.removeprefix("http://")
                 self.assertTrue(
                     security.is_allowed_browser_origin(
@@ -96,6 +91,27 @@ class PrivateOriginPolicyTests(unittest.TestCase):
                     ),
                     origin,
                 )
+
+    def test_lan_origin_must_match_the_request_host_and_port(self):
+        with patch.dict(os.environ, {"BOOKVOICE_ALLOW_PRIVATE_ORIGINS": "1"}):
+            self.assertTrue(
+                security.is_allowed_browser_origin(
+                    "http://192.168.1.50:8000",
+                    request_scheme="http",
+                    request_host="192.168.1.50:8000",
+                )
+            )
+            for origin, host in (
+                ("http://10.0.0.4:8000", "192.168.1.50:8000"),
+                ("http://192.168.1.50:9999", "192.168.1.50:8000"),
+                ("http://hussam-laptop.local:8000", "192.168.1.50:8000"),
+            ):
+                with self.subTest(origin=origin):
+                    self.assertFalse(
+                        security.is_allowed_browser_origin(
+                            origin, request_scheme="http", request_host=host
+                        )
+                    )
 
     def test_public_addresses_stay_refused_even_when_enabled(self):
         with patch.dict(os.environ, {"BOOKVOICE_ALLOW_PRIVATE_ORIGINS": "1"}):
