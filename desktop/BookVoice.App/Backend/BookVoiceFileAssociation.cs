@@ -10,7 +10,7 @@ namespace BookVoice.App.Backend;
 /// </summary>
 internal static class BookVoiceFileAssociation
 {
-    private const string ProgId = "BookVoice.PreparedBook";
+    private const string ProgId = FileAssociationPolicy.ProgId;
 
     public static string Apply(bool register)
     {
@@ -39,12 +39,23 @@ internal static class BookVoiceFileAssociation
                 extension.SetValue(null, ProgId);
                 return "BookVoice now opens .bookvoice files on double-click (for this user).";
             }
-            Registry.CurrentUser.DeleteSubKeyTree($"Software\\Classes\\{ProgId}", throwOnMissingSubKey: false);
-            using (var classes = Registry.CurrentUser.OpenSubKey("Software\\Classes", writable: true))
+            var extensionKeyPath = "Software\\Classes\\.bookvoice";
+            string? currentProgId = null;
+            using (var extension = Registry.CurrentUser.OpenSubKey(extensionKeyPath, writable: false))
             {
-                classes?.DeleteSubKeyTree(".bookvoice", throwOnMissingSubKey: false);
+                currentProgId = extension?.GetValue(null) as string;
             }
-            return "The .bookvoice file association was removed for this user.";
+            Registry.CurrentUser.DeleteSubKeyTree($"Software\\Classes\\{ProgId}", throwOnMissingSubKey: false);
+            if (FileAssociationPolicy.ShouldRemoveExtension(currentProgId))
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(extensionKeyPath, throwOnMissingSubKey: false);
+                return "The .bookvoice file association was removed for this user.";
+            }
+            if (currentProgId is not null)
+            {
+                return $"BookVoice removed its file handler; .bookvoice remains assigned to {currentProgId}.";
+            }
+            return "BookVoice removed its file handler; no .bookvoice default was registered.";
         }
         catch (Exception ex)
         {
