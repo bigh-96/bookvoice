@@ -37,14 +37,12 @@ PUBLIC_ORIGIN = os.environ.get("BOOKVOICE_PUBLIC_ORIGIN", "")
 # roughly an order of magnitude faster than CPU for this model.
 GPU_KIND = os.environ.get("BOOKVOICE_MODAL_GPU", "A10G")
 
-# The web container carries no GPU, so keeping it warm is cheap and avoids a
-# cold start on every page load.
+# The web container carries the GPU, so it scales down after the configured
+# idle window. API traffic and generation share the same container lifetime.
 SCALEDOWN_WINDOW_SECONDS = int(os.environ.get("BOOKVOICE_MODAL_IDLE", "300"))
 
-# The GPU worker is the expensive one. A short window lets consecutive jobs
-# reuse a warm container with the weights already resident, without paying for
-# long idle tails. Raise it if you generate in bursts and cold starts annoy you
-# more than cost does.
+# Keep the GPU warm briefly for a follow-up job. Raising this trades money
+# for fewer cold starts.
 GPU_SCALEDOWN_SECONDS = int(os.environ.get("BOOKVOICE_MODAL_GPU_IDLE", "60"))
 
 DATA_VOLUME = modal.Volume.from_name("bookvoice-data", create_if_missing=True)
