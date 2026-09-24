@@ -617,10 +617,15 @@ def journey_archive(api: Api, fixture: Path) -> None:
         report("archive is valid zip", False, f"first bytes={dbody[:4]!r}")
 
 
-def main() -> int:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Journey-level BookVoice simulation")
     parser.add_argument("--heavy", action="store_true", help="include real CPU conversion journeys")
     parser.add_argument("--port", type=int, default=8011)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     with tempfile.TemporaryDirectory(prefix="bookvoice-sim-", ignore_cleanup_errors=True) as runtime:
         runtime_dir = Path(runtime)
         live_port = free_port(args.port)
@@ -638,19 +643,13 @@ def main() -> int:
                     print(log.read_text(encoding="utf-8", errors="replace")[-1500:])
                 return 1
             print("[ok] main server healthy")
-
-            # Wait for the TTS model to be ready before running journeys that
-            # depend on real narration. The model loads asynchronously on the
-            # TTS thread after the health endpoint comes up.
             def tts_ready():
                 _, b = api.get("/api/tts/status")
                 return isinstance(b, dict) and b.get("status") == "ready"
-
             if wait_until(tts_ready, 300, 5):
                 print("[ok] TTS model ready")
             else:
                 print("[WARN] TTS model not ready within 300s; TTS journeys may time out")
-
             journey_config(api)
             journey_translate(api)
             journey_text_book(api)
@@ -661,11 +660,9 @@ def main() -> int:
             journey_studio_narration(api)
             if args.heavy:
                 journey_heavy(api)
-
         finally:
             kill_tree(proc)
         journey_access(runtime_dir, access_port)
-
     print(f"\n=== simulation: {PASS} passed, {FAIL} failed ===")
     return 0 if FAIL == 0 else 1
 
