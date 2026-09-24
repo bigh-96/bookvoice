@@ -155,18 +155,23 @@ internal sealed class BackendHost : IDisposable
         while (!ct.IsCancellationRequested && DateTime.UtcNow < deadline)
         {
             await Task.Delay(500, ct);
-            if (_process == null || _process.HasExited)
-            {
-                return new(BackendOutcome.Restartable, null, "Backend exited early");
-            }
+            // Read the published state before checking the process. A
+            // deterministic startup error is authoritative even after exit.
             var state = ServerStateInfo.TryRead(statePath);
-            switch (state?.State)
+            var processExited = _process == null || _process.HasExited;
+            var outcome = BackendOutcomePolicy.Classify(
+                processExited,
+                state?.State == "error",
+                state?.State == "ready");
+            switch (outcome)
             {
-                case "ready":
+                case BackendOutcome.Ready:
                     return new(BackendOutcome.Ready, state, null);
-                case "error":
+                case BackendOutcome.Fatal:
                     return new(BackendOutcome.Fatal, null,
-                        string.IsNullOrEmpty(state.Error) ? "The reading service could not start." : state.Error);
+                        string.IsNullOrEmpty(state?.Error) ? "The reading service could not start." : state.Error);
+                case BackendOutcome.Restartable when processExited:
+                    return new(BackendOutcome.Restartable, null, "Backend exited early");
                 default:
                     if (state?.Port is int port && !announcedPort)
                     {

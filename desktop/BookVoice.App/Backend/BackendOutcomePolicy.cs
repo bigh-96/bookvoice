@@ -11,8 +11,8 @@ internal static class BackendOutcomePolicy
 {
     public static BackendOutcome Classify(bool processExitedEarly, bool publishedError, bool ready) =>
         ready ? BackendOutcome.Ready
-        : processExitedEarly ? BackendOutcome.Restartable
         : publishedError ? BackendOutcome.Fatal
+        : processExitedEarly ? BackendOutcome.Restartable
         : BackendOutcome.Restartable;
 
     public static bool CanRestart(int restartCount, int maxRestarts) => restartCount < maxRestarts;

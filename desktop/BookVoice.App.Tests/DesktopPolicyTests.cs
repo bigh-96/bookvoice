@@ -1,4 +1,3 @@
-using System.Text;
 using BookVoice.App.Backend;
 using Xunit;
 
@@ -39,19 +38,23 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
-    public async Task Abandoned_primary_mutex_is_acquired()
+    public void Abandoned_primary_mutex_is_acquired()
     {
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
-        var sid = identity.User!.Value;
-        var name = SingleInstance.GetIdentityNames(sid).MutexName;
+        var name = SingleInstance.GetIdentityNames(identity.User!.Value).MutexName;
         var abandoned = new Mutex(false, name);
         var owner = new Thread(() => abandoned.WaitOne());
         owner.Start();
-        await Task.Run(() => owner.Join());
-        abandoned.Dispose();
-
-        using var recovered = SingleInstance.Acquire();
-        Assert.True(recovered.IsPrimary);
+        owner.Join();
+        try
+        {
+            using var recovered = SingleInstance.Acquire();
+            Assert.True(recovered.IsPrimary);
+        }
+        finally
+        {
+            abandoned.Dispose();
+        }
     }
 
     [Fact]
@@ -67,7 +70,6 @@ public sealed class DesktopPolicyTests
                 var received = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 primary.Listen(path => received.TrySetResult(path));
                 var pipeName = SingleInstance.GetIdentityNames(CurrentSid()).PipeName;
-
                 using var stalled = new System.IO.Pipes.NamedPipeClientStream(
                     ".", pipeName, System.IO.Pipes.PipeDirection.Out,
                     System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly);
@@ -99,7 +101,6 @@ public sealed class DesktopPolicyTests
             SingleInstance.ReadPayloadAsync(oversized, CancellationToken.None));
     }
 
-
     [Fact]
     public async Task Ui_queue_drops_superseded_generation()
     {
@@ -129,9 +130,6 @@ public sealed class DesktopPolicyTests
         gate.End();
         Assert.True(gate.TryBegin());
     }
-    private static string CurrentSid() =>
-        System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
-
 
     [Theory]
     [InlineData("BookVoice.PreparedBook", true)]
@@ -143,11 +141,14 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
-    public void Early_exit_is_restartable_and_budget_is_bounded()
+    public void Published_error_wins_over_exited_process()
     {
+        Assert.Equal(BackendOutcome.Fatal, BackendOutcomePolicy.Classify(true, true, false));
         Assert.Equal(BackendOutcome.Restartable, BackendOutcomePolicy.Classify(true, false, false));
-        Assert.Equal(BackendOutcome.Fatal, BackendOutcomePolicy.Classify(false, true, false));
         Assert.True(BackendOutcomePolicy.CanRestart(0, 1));
         Assert.False(BackendOutcomePolicy.CanRestart(1, 1));
     }
+
+    private static string CurrentSid() =>
+        System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 }
