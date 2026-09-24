@@ -84,8 +84,9 @@ public partial class App : Application
             }
 
             // Start accepting secondary launches before constructing WinUI.
-            SingleInstance.Listen(path => Window?.OnSecondInstanceSignal(path));
+            _instance.Listen(path => Window?.OnSecondInstanceSignal(path));
             Window = new MainWindow();
+            Window.Closed += (_, _) => _instance?.Dispose();
             Window.Start(bookPath, forwardable);
             Window.Activate();
         }

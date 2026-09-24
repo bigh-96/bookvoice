@@ -16,5 +16,7 @@
     <Compile Include="../BookVoice.App/Backend/SingleInstance.cs" Link="SingleInstance.cs" />
     <Compile Include="../BookVoice.App/Backend/FileAssociationPolicy.cs" Link="FileAssociationPolicy.cs" />
     <Compile Include="../BookVoice.App/Backend/BackendOutcomePolicy.cs" Link="BackendOutcomePolicy.cs" />
+    <Compile Include="../BookVoice.App/Backend/ShellLog.cs" Link="ShellLog.cs" />
+    <Compile Include="../BookVoice.App/Backend/AppPaths.cs" Link="AppPaths.cs" />
   </ItemGroup>
 </Project>

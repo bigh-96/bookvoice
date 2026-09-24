@@ -366,12 +366,14 @@ internal sealed class BackendHost : IDisposable
         {
             return;
         }
+        var graceful = false;
         try
         {
             if (!process.HasExited)
             {
                 ShellLog.Write("backend graceful stop requested");
-                if (TrySendControlEvent(process))
+                graceful = TrySendControlEvent(process);
+                if (graceful)
                 {
                     ShellLog.Write("backend graceful stop completed");
                     return;
@@ -391,7 +393,10 @@ internal sealed class BackendHost : IDisposable
         finally
         {
             process.Dispose();
-            KillRuntimePythonChildren();
+            if (!graceful)
+            {
+                KillRuntimePythonChildren();
+            }
         }
     }
 

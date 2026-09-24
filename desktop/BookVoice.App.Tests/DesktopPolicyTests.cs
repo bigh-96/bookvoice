@@ -21,10 +21,19 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
-    public void Pipe_payload_parses_book_and_rejects_malformed_json()
+    public void Secure_pipe_payload_parses_book_and_rejects_malformed_json()
     {
         Assert.Equal(@"C:\books\My Book.bookvoice", SingleInstance.TryParse("{\"book\":\"C:\\\\books\\\\My Book.bookvoice\"}"));
         Assert.Null(SingleInstance.TryParse("not-json"));
+    }
+
+    [Fact]
+    public async Task Single_instance_identity_is_per_user()
+    {
+        using var first = SingleInstance.Acquire();
+        using var second = await Task.Run(SingleInstance.Acquire);
+        Assert.True(first.IsPrimary);
+        Assert.False(second.IsPrimary);
     }
 
 

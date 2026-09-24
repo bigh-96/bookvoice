@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private WindowBounds? _lastNormalBounds;
     private bool _isClosing;
     private bool _closeRequested;
+    private Task? _closeTask;
 
     public MainWindow()
     {
@@ -678,19 +679,21 @@ public sealed partial class MainWindow : Window
             _ => false,
         };
     }
-    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (_isClosing)
         {
             return;
         }
         args.Cancel = true;
-        if (_closeRequested)
-        {
-            return;
-        }
+        _closeTask ??= CloseAsync();
+    }
+
+    private async Task CloseAsync()
+    {
         _closeRequested = true;
         SavePlacement();
+        AppWindow?.Hide();
         var host = _host;
         _host = null;
         if (host is not null)
@@ -711,7 +714,7 @@ public sealed partial class MainWindow : Window
     private void OnClosed()
     {
         _isClosing = true;
-        if (_closeRequested)
+        if (_closeTask is not null)
         {
             return;
         }
@@ -721,9 +724,22 @@ public sealed partial class MainWindow : Window
         _host = null;
         if (host is not null)
         {
-            _ = Task.Run(host.Dispose);
+            // The dispatcher is already gone, but keep process lifetime until
+            // shutdown finishes instead of letting Exit race host disposal.
+            _closeTask = Task.Run(() =>
+            {
+                try
+                {
+                    host.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    ShellLog.Write($"backend shutdown failed: {ex.Message}");
+                }
+            });
         }
     }
+
 
 
     private void SavePlacement()
