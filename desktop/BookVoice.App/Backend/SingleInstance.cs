@@ -13,6 +13,7 @@ internal sealed class SingleInstance : IDisposable
     private const int MaxPayloadBytes = 4 * 1024 * 1024;
     private const int ForwardTimeoutMilliseconds = 5000;
     private const int ForwardRetryMilliseconds = 100;
+    private const int RequestTimeoutMilliseconds = 2000;
     private const PipeOptions SecurePipeOptions = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -21,7 +22,7 @@ internal sealed class SingleInstance : IDisposable
 
     private readonly Mutex? _primaryMutex;
     private readonly string _pipeName;
-    private volatile bool _stopping;
+    private readonly CancellationTokenSource _shutdown = new();
 
     private SingleInstance(Mutex? primaryMutex, string pipeName)
     {
@@ -93,7 +94,7 @@ internal sealed class SingleInstance : IDisposable
 
         var deadline = Environment.TickCount64 + ForwardTimeoutMilliseconds;
         Exception? lastError = null;
-        while (Environment.TickCount64 < deadline && !_stopping)
+        while (Environment.TickCount64 < deadline && !_shutdown.IsCancellationRequested)
         {
             try
             {
@@ -126,18 +127,13 @@ internal sealed class SingleInstance : IDisposable
         }
         for (var slot = 0; slot < 2; slot++)
         {
-            var thread = new Thread(() => ListenLoop(callback))
-            {
-                IsBackground = true,
-                Name = $"BookVoiceActivationListener{slot + 1}",
-            };
-            thread.Start();
+            _ = Task.Run(() => ListenLoopAsync(callback));
         }
     }
 
-    private void ListenLoop(Action<string?> callback)
+    private async Task ListenLoopAsync(Action<string?> callback)
     {
-        while (!_stopping)
+        while (!_shutdown.IsCancellationRequested)
         {
             try
             {
@@ -147,19 +143,54 @@ internal sealed class SingleInstance : IDisposable
                     NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte,
                     SecurePipeOptions);
-                pipe.WaitForConnection();
-                if (_stopping)
+                await pipe.WaitForConnectionAsync(_shutdown.Token);
+                if (_shutdown.IsCancellationRequested)
                 {
-                    continue;
+                    return;
                 }
-                using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, leaveOpen: true);
-                var payload = reader.ReadToEnd();
-                callback(TryParse(payload));
+                using var request = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+                request.CancelAfter(RequestTimeoutMilliseconds);
+                var payload = await ReadPayloadAsync(pipe, request.Token);
+                if (payload is not null)
+                {
+                    callback(TryParse(payload));
+                }
             }
-            catch (Exception ex) when (!_stopping && ex is IOException or UnauthorizedAccessException)
+            catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                ShellLog.Write("single-instance activation request timed out");
+            }
+            catch (InvalidDataException)
+            {
+                ShellLog.Write("single-instance activation request exceeded the payload limit");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 ShellLog.Write($"single-instance activation listener error: {ex.Message}");
             }
+        }
+    }
+
+    internal static async Task<string?> ReadPayloadAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[8192];
+        using var payload = new MemoryStream(capacity: 8192);
+        while (true)
+        {
+            var read = await stream.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (read == 0)
+            {
+                return Encoding.UTF8.GetString(payload.GetBuffer(), 0, checked((int)payload.Length));
+            }
+            if (payload.Length + read > MaxPayloadBytes)
+            {
+                throw new InvalidDataException("Activation payload exceeds the size limit.");
+            }
+            await payload.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
     }
 
@@ -185,10 +216,12 @@ internal sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        _stopping = true;
+        _shutdown.Cancel();
         _primaryMutex?.ReleaseMutex();
         _primaryMutex?.Dispose();
+        _shutdown.Dispose();
     }
+
 
     private sealed record Payload(string? Book);
 }

@@ -54,6 +54,54 @@ public sealed class DesktopPolicyTests
         Assert.True(recovered.IsPrimary);
     }
 
+    [Fact]
+    public void Pipe_listener_stalled_client_does_not_block_next_activation()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var primary = SingleInstance.Acquire();
+                Assert.True(primary.IsPrimary);
+                var received = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                primary.Listen(path => received.TrySetResult(path));
+                var pipeName = SingleInstance.GetIdentityNames(CurrentSid()).PipeName;
+
+                using var stalled = new System.IO.Pipes.NamedPipeClientStream(
+                    ".", pipeName, System.IO.Pipes.PipeDirection.Out,
+                    System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly);
+                stalled.Connect(5000);
+                Assert.True(primary.TryForward(@"C:\books\after-stall.bookvoice"));
+                Assert.True(received.Task.Wait(TimeSpan.FromSeconds(3)));
+                Assert.Equal(@"C:\books\after-stall.bookvoice", received.Task.Result);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+        {
+            throw failure;
+        }
+    }
+
+    [Fact]
+    public async Task Pipe_reader_rejects_oversized_payload_without_buffering_it()
+    {
+        using var oversized = new MemoryStream();
+        oversized.Write(new byte[4 * 1024 * 1024 + 1]);
+        oversized.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            SingleInstance.ReadPayloadAsync(oversized, CancellationToken.None));
+    }
+
+    private static string CurrentSid() =>
+        System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+
 
     [Theory]
     [InlineData("BookVoice.PreparedBook", true)]
