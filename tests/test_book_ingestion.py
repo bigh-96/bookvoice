@@ -240,12 +240,10 @@ class ImportServiceTests(unittest.TestCase):
         source = Path(self.temp.name) / "Fixture Book.epub"
         build_epub(source)
         summary = library.import_epub_path(source, "Fixture Book.epub")
-
         self.assertEqual(summary["sourceKind"], "epub")
         self.assertEqual(summary["title"], "Fixture Book")
         self.assertEqual(summary["chapterCount"], 3)
         self.assertEqual(summary["pageCount"], summary["chapterCount"])
-
         book_id = summary["id"]
         page_one = library.get_page(book_id, 1)
         self.assertIn("dark & stormy night", page_one["text"])
@@ -253,6 +251,26 @@ class ImportServiceTests(unittest.TestCase):
         manifest = library.get_book(book_id)
         self.assertEqual(manifest["chapterCount"], 3)
         self.assertTrue((library.book_dir(book_id) / "source.epub").is_file())
+
+    def test_import_epub_rejects_oversized_expanded_chapter(self):
+        source = Path(self.temp.name) / "bomb.epub"
+        with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as bundle:
+            bundle.writestr(
+                "META-INF/container.xml",
+                '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+                '<rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+                "</rootfiles></container>",
+            )
+            bundle.writestr(
+                "OEBPS/content.opf",
+                '<package xmlns="http://www.idpf.org/2007/opf"><metadata><dc:title '
+                'xmlns:dc="http://purl.org/dc/elements/1.1/">Bomb</dc:title></metadata>'
+                '<manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/>'
+                '</manifest><spine><itemref idref="c"/></spine></package>',
+            )
+            bundle.writestr("OEBPS/c.xhtml", "<p>" + "A" * (8 * 1024 * 1024 + 1) + "</p>")
+        with self.assertRaisesRegex(ValueError, "EPUB"):
+            library.import_epub_path(source, "bomb.epub")
 
     def test_import_epub_path_is_idempotent(self):
         source = Path(self.temp.name) / "fixture.epub"

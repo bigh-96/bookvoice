@@ -1058,9 +1058,8 @@ def import_bookvoice_path(path: Path, filename: str) -> dict:
             existing_progress = get_book(book_id).get("progress")
         # Stop workers and swap the staged tree under a single lock so a
         # concurrent preparation cannot recreate files between the two
-        # steps.
+        _stop_book_jobs(book_id)
         with _lock:
-            _stop_book_jobs(book_id)
             if existing_progress and int(existing_progress.get("updatedAt") or 0) > int((manifest.get("progress") or {}).get("updatedAt") or 0):
                 manifest["progress"] = existing_progress
             _replace_book_from_staging(staging, target, manifest)

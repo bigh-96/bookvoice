@@ -7,11 +7,31 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
-
 CONTAINER_PATH = "META-INF/container.xml"
 _XHTML_SUFFIXES = (".xhtml", ".html", ".htm", ".xml")
-_SENTENCE_BOUNDARY = re.compile(r"[.!?…]+(?:[\"'”’)\]]*)?\s+")
 DEFAULT_PAGE_MAX_CHARS = 6000
+MAX_EPUB_ENTRIES = 20_000
+MAX_EPUB_MEMBER_BYTES = 8 * 1024 * 1024
+MAX_EPUB_EXPANDED_BYTES = 64 * 1024 * 1024
+MAX_EPUB_COMPRESSION_RATIO = 200
+
+_SENTENCE_BOUNDARY = re.compile(r"[.!?…]+(?:[\"'”’)\]]*)?\s+")
+
+def _validate_epub_archive(bundle: zipfile.ZipFile) -> None:
+    infos = [info for info in bundle.infolist() if not info.is_dir()]
+    if len(infos) > MAX_EPUB_ENTRIES:
+        raise ValueError("EPUB archive contains too many entries.")
+    total = 0
+    for info in infos:
+        size = max(0, int(info.file_size))
+        compressed = max(1, int(info.compress_size))
+        if size > MAX_EPUB_MEMBER_BYTES:
+            raise ValueError("EPUB archive member is too large.")
+        total += size
+        if size > compressed * MAX_EPUB_COMPRESSION_RATIO:
+            raise ValueError("EPUB archive compression ratio is too high.")
+    if total > MAX_EPUB_EXPANDED_BYTES:
+        raise ValueError("EPUB archive expands beyond the allowed size.")
 
 
 def extract_epub(path: Path) -> dict:
@@ -22,6 +42,7 @@ def extract_epub(path: Path) -> dict:
     except (zipfile.BadZipFile, OSError) as exc:
         raise ValueError("The selected EPUB file is not a valid archive.") from exc
     with bundle:
+        _validate_epub_archive(bundle)
         opf_path = _epub_opf_path(bundle)
         if opf_path is None:
             raise ValueError("The EPUB file is missing its package metadata.")
