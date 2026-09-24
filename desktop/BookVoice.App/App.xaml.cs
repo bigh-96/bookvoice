@@ -13,6 +13,7 @@ public partial class App : Application
         { "--tunnel", "--tunnel-name", "--tunnel-hostname", "--tunnel-token", "--port" };
 
     public static MainWindow? Window { get; private set; }
+    private static SingleInstance? _instance;
 
     public App()
     {
@@ -70,16 +71,21 @@ public partial class App : Application
         var bookPath = GetBookFromCommandLine(argv);
         var forwardable = ExtractForwardableArgs(argv);
 
-        if (SingleInstance.TryForward(bookPath))
-        {
-            Exit();
-            return;
-        }
-
         try
         {
-            Window = new MainWindow();
+            _instance = SingleInstance.Acquire();
+            if (!_instance.IsPrimary)
+            {
+                // A failed handoff still exits: the mutex proves another live
+                // primary owns the backend, even if its listener is stopping.
+                _instance.TryForward(bookPath);
+                Exit();
+                return;
+            }
+
+            // Start accepting secondary launches before constructing WinUI.
             SingleInstance.Listen(path => Window?.OnSecondInstanceSignal(path));
+            Window = new MainWindow();
             Window.Start(bookPath, forwardable);
             Window.Activate();
         }

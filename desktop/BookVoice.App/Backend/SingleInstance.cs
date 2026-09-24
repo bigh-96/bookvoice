@@ -1,71 +1,123 @@
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
 namespace BookVoice.App.Backend;
 
-/// <summary>Machine-wide named-pipe activation IPC for the unpackaged desktop shell.</summary>
-internal static class SingleInstance
+/// <summary>Per-user activation IPC for the unpackaged desktop shell.</summary>
+internal sealed class SingleInstance : IDisposable
 {
-    private const string PipeName = "BookVoice.DesktopShell.Activation.v1";
     private const int MaxPayloadBytes = 4 * 1024 * 1024;
+    private const int ForwardTimeoutMilliseconds = 5000;
+    private const int ForwardRetryMilliseconds = 100;
+    private const PipeOptions SecurePipeOptions = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    public static bool TryForward(string? bookPath)
+    private readonly Mutex? _primaryMutex;
+    private readonly string _pipeName;
+    private volatile bool _stopping;
+
+    private SingleInstance(Mutex? primaryMutex, string pipeName)
     {
-        try
-        {
-            using var pipe = new NamedPipeClientStream(
-                ".", PipeName, PipeDirection.Out, PipeOptions.Asynchronous);
-            pipe.Connect(1500);
-            var payload = JsonSerializer.Serialize(new Payload(bookPath), SerializerOptions);
-            var bytes = Encoding.UTF8.GetBytes(payload);
-            if (bytes.Length > MaxPayloadBytes)
-            {
-                return false;
-            }
-            pipe.Write(bytes);
-            pipe.Flush();
-            return true;
-        }
-        catch (TimeoutException)
-        {
-            return false;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
+        _primaryMutex = primaryMutex;
+        _pipeName = pipeName;
     }
 
-    public static void Listen(Action<string?> callback)
+    /// <summary>Returns the primary lease, or a secondary that can forward an activation.</summary>
+    public static SingleInstance Acquire()
     {
-        var thread = new Thread(() =>
+        using var current = WindowsIdentity.GetCurrent();
+        var userSid = current.User?.Value
+            ?? throw new InvalidOperationException("The current Windows user SID is unavailable.");
+        // Local\ limits the mutex to the current terminal session. Including
+        // the SID prevents separate users in that session from contending for
+        // the same shell even when their session namespaces overlap.
+        var mutexName = $@"Local\BookVoice.DesktopShell.Primary.{userSid}";
+        var mutex = new Mutex(initiallyOwned: false, mutexName, out _);
+        var isPrimary = mutex.WaitOne(TimeSpan.Zero);
+        return new SingleInstance(isPrimary ? mutex : null, $"BookVoice.Activation.{userSid}.v2");
+    }
+
+    public bool IsPrimary => _primaryMutex is not null;
+
+    /// <summary>
+    /// Retries briefly so a second launch cannot race the primary's listener
+    /// startup. The caller must exit whether this returns true or false.
+    /// </summary>
+    public bool TryForward(string? bookPath)
+    {
+        var payload = JsonSerializer.Serialize(new Payload(bookPath), SerializerOptions);
+        var bytes = Encoding.UTF8.GetBytes(payload);
+        if (bytes.Length > MaxPayloadBytes)
+        {
+            ShellLog.Write("single-instance activation failed: payload is too large");
+            return false;
+        }
+
+        var deadline = Environment.TickCount64 + ForwardTimeoutMilliseconds;
+        Exception? lastError = null;
+        while (Environment.TickCount64 < deadline && !_stopping)
         {
             try
             {
-                while (true)
+                using var pipe = new NamedPipeClientStream(
+                    ".", _pipeName, PipeDirection.Out, SecurePipeOptions);
+                pipe.Connect((int)Math.Max(1, Math.Min(
+                    ForwardRetryMilliseconds,
+                    deadline - Environment.TickCount64)));
+                pipe.Write(bytes);
+                pipe.Flush();
+                ShellLog.Write("single-instance activation handoff completed");
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+            {
+                lastError = ex;
+                Thread.Sleep(ForwardRetryMilliseconds);
+            }
+        }
+
+        ShellLog.Write($"single-instance activation handoff failed: {lastError?.Message ?? "timed out"}");
+        return false;
+    }
+
+    public void Listen(Action<string?> callback)
+    {
+        if (!IsPrimary)
+        {
+            throw new InvalidOperationException("Only the primary shell can listen for activations.");
+        }
+        var thread = new Thread(() =>
+        {
+            while (!_stopping)
+            {
+                try
                 {
+                    // MaxAllowedServerInstances keeps a listener instance
+                    // available across the short gap between payloads.
                     using var pipe = new NamedPipeServerStream(
-                        PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                        _pipeName,
+                        PipeDirection.In,
+                        NamedPipeServerStream.MaxAllowedServerInstances,
+                        PipeTransmissionMode.Byte,
+                        SecurePipeOptions);
                     pipe.WaitForConnection();
+                    if (_stopping)
+                    {
+                        continue;
+                    }
                     using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, leaveOpen: true);
                     var payload = reader.ReadToEnd();
                     callback(TryParse(payload));
                 }
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
+                catch (Exception ex) when (!_stopping && ex is IOException or UnauthorizedAccessException)
+                {
+                    ShellLog.Write($"single-instance activation listener error: {ex.Message}");
+                }
             }
         })
         {
@@ -93,6 +145,13 @@ internal static class SingleInstance
         {
             return null;
         }
+    }
+
+    public void Dispose()
+    {
+        _stopping = true;
+        _primaryMutex?.ReleaseMutex();
+        _primaryMutex?.Dispose();
     }
 
     private sealed record Payload(string? Book);
