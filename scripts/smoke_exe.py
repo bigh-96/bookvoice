@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+
 import re
 import subprocess
 import sys
@@ -226,6 +226,7 @@ def test_launcher(app_dir: Path, runtime_dir: Path) -> list[str]:
     env["BOOKVOICE_PORTABLE"] = "1"
     exe = app_dir / "desktop" / "BookVoice.exe"
     proc = subprocess.Popen([str(exe)], cwd=str(app_dir), env=env)
+    url: str | None = None
     deadline = time.time() + 180
     server_log = Path(runtime_dir) / "bookvoice_server.log"
     while time.time() < deadline and url is None:
@@ -281,6 +282,7 @@ def main() -> int:
             print(f"[fail] {exc}")
             return 1
         env = launch.build_env(str(app_dir), smoke_runtime)
+        server_log_path = Path(smoke_runtime) / "server.log"
         with server_log_path.open("wb") as server_log:
             proc = subprocess.Popen(
                 [py, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
