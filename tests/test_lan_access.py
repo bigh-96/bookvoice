@@ -117,9 +117,7 @@ class PrivateOriginPolicyTests(unittest.TestCase):
         with patch.dict(os.environ, {"BOOKVOICE_ALLOW_PRIVATE_ORIGINS": "1"}):
             self.assertFalse(
                 security.is_allowed_browser_origin(
-                    "https://example.com",
-                    request_scheme="https",
-                    request_host="example.com",
+                    "https://example.com", request_scheme="https", request_host="example.com"
                 )
             )
             self.assertFalse(
@@ -129,11 +127,28 @@ class PrivateOriginPolicyTests(unittest.TestCase):
             )
             self.assertFalse(
                 security.is_allowed_browser_origin(
-                    "http://evil.example.com",
-                    request_scheme="http",
-                    request_host="evil.example.com",
+                    "http://evil.example.com", request_scheme="http", request_host="evil.example.com"
                 )
             )
+
+    def test_exact_origin_parser_handles_default_ports_and_ipv6(self):
+        cases = (
+            ("http://192.168.1.5", "http", "192.168.1.5", True),
+            ("http://[::1]", "http", "[::1]", True),
+            ("http://[::1]:8000", "http", "[::1]:8000", True),
+            ("http://192.168.1.5:8000", "http", "192.168.1.5.:8000", True),
+            ("http://bookvoice.local:8000", "http", "bookvoice.local.:8000", False),
+            ("http://bookvoice.local:bad", "http", "bookvoice.local", False),
+        )
+        with patch.dict(os.environ, {"BOOKVOICE_ALLOW_PRIVATE_ORIGINS": "1"}):
+            for origin, scheme, host, expected in cases:
+                with self.subTest(origin=origin, host=host):
+                    self.assertIs(
+                        security.is_allowed_browser_origin(
+                            origin, request_scheme=scheme, request_host=host
+                        ),
+                        expected,
+                    )
 
     def test_loopback_keeps_working_regardless(self):
         with patch.dict(os.environ, {"BOOKVOICE_ALLOW_PRIVATE_ORIGINS": "1"}):
