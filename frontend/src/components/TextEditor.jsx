@@ -18,26 +18,43 @@ export default function TextEditor({
     const [hasTranslated, setHasTranslated] = useState(false);
     const [isNarrating, setIsNarrating] = useState(false);
     const [isTranslating, setIsTranslating] = useState(false);
+    const translationRequestRef = useRef(0);
+    const editGenerationRef = useRef(0);
+
+    useEffect(() => () => {
+        translationRequestRef.current += 1;
+    }, []);
 
     useEffect(() => {
+        translationRequestRef.current += 1;
+        editGenerationRef.current += 1;
         setText(initialText);
         baseTextRef.current = initialText;
         setHasTranslated(false);
+        setIsTranslating(false);
     }, [initialText]);
 
     const handleTranslate = async () => {
         if (!text.trim()) return;
+        const requestGeneration = ++translationRequestRef.current;
+        const editGeneration = editGenerationRef.current;
         setIsTranslating(true);
         try {
             const result = await translateText(text, targetLanguage);
+            if (requestGeneration !== translationRequestRef.current
+                || editGeneration !== editGenerationRef.current) return;
             baseTextRef.current = text;
             setText(result.translatedText);
             setHasTranslated(true);
             toast.info('Translation applied. Re-narrate to hear the change.');
         } catch (error) {
-            toast.error(error.message);
+            if (requestGeneration === translationRequestRef.current) {
+                toast.error(error.message);
+            }
         } finally {
-            setIsTranslating(false);
+            if (requestGeneration === translationRequestRef.current) {
+                setIsTranslating(false);
+            }
         }
     };
 
@@ -121,10 +138,13 @@ export default function TextEditor({
             <textarea
                 id="editor-textarea"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => {
+                    editGenerationRef.current += 1;
+                    setText(e.target.value);
+                }}
                 rows={12}
                 className="editor-textarea"
-                disabled={isNarrating}
+                disabled={isNarrating || isTranslating}
                 dir={targetLanguage === 'ar' ? 'rtl' : 'ltr'}
             />
 
