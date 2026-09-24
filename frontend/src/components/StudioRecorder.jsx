@@ -8,6 +8,19 @@ import AudioPlayer from './AudioPlayer';
 const MAX_SECONDS = 300;
 const METER_BARS = 28;
 
+function stopStream(stream) {
+    stream?.getTracks().forEach((track) => track.stop());
+}
+
+function stopLateRecorder(recorder) {
+    if (!recorder) return;
+    try {
+        Promise.resolve(recorder.stop()).catch(() => {});
+    } catch {
+        // The recorder was already stopped.
+    }
+}
+
 /**
  * Record straight into a Voice Studio project.
  *
@@ -19,6 +32,7 @@ const METER_BARS = 28;
 export default function StudioRecorder({ onRecorded, disabled, label = 'Record with your microphone' }) {
     const recorderRef = useRef(null);
     const streamRef = useRef(null);
+    const acquisitionRef = useRef(0);
     const startedAtRef = useRef(0);
     const [recording, setRecording] = useState(false);
     const [levels, setLevels] = useState(() => new Array(METER_BARS).fill(0));
@@ -28,8 +42,11 @@ export default function StudioRecorder({ onRecorded, disabled, label = 'Record w
     const [saving, setSaving] = useState(false);
 
     useEffect(() => () => {
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        recorderRef.current?.stop();
+        acquisitionRef.current += 1;
+        stopStream(streamRef.current);
+        stopLateRecorder(recorderRef.current);
+        streamRef.current = null;
+        recorderRef.current = null;
     }, []);
 
 
@@ -62,23 +79,33 @@ export default function StudioRecorder({ onRecorded, disabled, label = 'Record w
     };
 
     const releaseMicrophone = () => {
-        streamRef.current?.getTracks().forEach((track) => track.stop());
+        stopStream(streamRef.current);
         streamRef.current = null;
         recorderRef.current = null;
     };
 
     const start = async () => {
+        const acquisition = acquisitionRef.current + 1;
+        acquisitionRef.current = acquisition;
         setError('');
         setTake(null);
+        let acquiredStream;
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({
+            acquiredStream = await navigator.mediaDevices.getUserMedia({
                 audio: STUDIO_MIC_CONSTRAINTS,
             });
-            streamRef.current = stream;
-            recorderRef.current = await recordStreamToWav(stream, {
+            if (acquisition !== acquisitionRef.current) {
+                stopStream(acquiredStream);
+                return;
+            }
+            streamRef.current = acquiredStream;
+            const recorder = await recordStreamToWav(acquiredStream, {
                 maxSeconds: MAX_SECONDS,
-                onLevel: pushLevel,
+                onLevel: (value) => {
+                    if (acquisition === acquisitionRef.current) pushLevel(value);
+                },
                 onAutoStop: (blob) => {
+                    if (acquisition !== acquisitionRef.current) return;
                     if (blob && blob.size >= 1000) {
                         const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
                         setTake({
@@ -93,10 +120,20 @@ export default function StudioRecorder({ onRecorded, disabled, label = 'Record w
                     releaseMicrophone();
                 },
             });
+            if (acquisition !== acquisitionRef.current) {
+                stopStream(acquiredStream);
+                stopLateRecorder(recorder);
+                return;
+            }
+            recorderRef.current = recorder;
             startedAtRef.current = Date.now();
             setElapsed(0);
             setRecording(true);
         } catch {
+            if (acquisition !== acquisitionRef.current) {
+                stopStream(acquiredStream);
+                return;
+            }
             releaseMicrophone();
             setError('Could not use the microphone. Check that permission is allowed.');
         }
@@ -104,12 +141,18 @@ export default function StudioRecorder({ onRecorded, disabled, label = 'Record w
 
 
     const stop = async () => {
-        if (!recorderRef.current) return;
+        const recorder = recorderRef.current;
+        const stream = streamRef.current;
+        if (!recorder) return;
+        const acquisition = acquisitionRef.current + 1;
+        acquisitionRef.current = acquisition;
+        recorderRef.current = null;
+        streamRef.current = null;
         setRecording(false);
         setLevels(new Array(METER_BARS).fill(0));
         try {
-            const blob = await recorderRef.current.stop();
-            releaseMicrophone();
+            const blob = await recorder.stop();
+            if (acquisition !== acquisitionRef.current) return;
             if (!blob || blob.size < 1000) {
                 setError('That recording was too short to use. Try again.');
                 return;
@@ -122,7 +165,11 @@ export default function StudioRecorder({ onRecorded, disabled, label = 'Record w
                 seconds: (Date.now() - startedAtRef.current) / 1000,
             });
         } catch {
-            setError('The recording could not be saved.');
+            if (acquisition === acquisitionRef.current) {
+                setError('The recording could not be saved.');
+            }
+        } finally {
+            stopStream(stream);
         }
     };
 

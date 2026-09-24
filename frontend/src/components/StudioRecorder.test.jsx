@@ -166,4 +166,81 @@ describe('StudioRecorder', () => {
         expect(onRecorded).not.toHaveBeenCalled();
         expect(screen.queryByText(/Review your recording/i)).not.toBeInTheDocument();
     });
+
+    it('stops an earlier microphone acquisition after a newer retry', async () => {
+        let resolveFirst;
+        let resolveSecond;
+        const firstStreamPromise = new Promise((resolve) => {
+            resolveFirst = resolve;
+        });
+        const secondStreamPromise = new Promise((resolve) => {
+            resolveSecond = resolve;
+        });
+        const firstTrack = { stop: vi.fn() };
+        const secondTrack = { stop: vi.fn() };
+        const firstStream = { getTracks: () => [firstTrack] };
+        const secondStream = { getTracks: () => [secondTrack] };
+        setMediaDevices({
+            getUserMedia: vi.fn()
+                .mockReturnValueOnce(firstStreamPromise)
+                .mockReturnValueOnce(secondStreamPromise),
+        });
+        recordStreamToWav.mockResolvedValue({ stop: vi.fn() });
+
+        render(<StudioRecorder onRecorded={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button'));
+        fireEvent.click(screen.getByRole('button'));
+        await act(async () => {
+            resolveSecond(secondStream);
+            await secondStreamPromise;
+        });
+        await screen.findByRole('button', { name: 'Stop recording' });
+
+        await act(async () => {
+            resolveFirst(firstStream);
+            await firstStreamPromise;
+        });
+
+        expect(firstTrack.stop).toHaveBeenCalledOnce();
+        expect(recordStreamToWav).toHaveBeenCalledOnce();
+        expect(recordStreamToWav).toHaveBeenCalledWith(secondStream, expect.any(Object));
+    });
+
+    it('stops a microphone stream that resolves after unmount', async () => {
+        let resolveStream;
+        const streamPromise = new Promise((resolve) => {
+            resolveStream = resolve;
+        });
+        const track = { stop: vi.fn() };
+        setMediaDevices({ getUserMedia: vi.fn().mockReturnValue(streamPromise) });
+
+        const { unmount } = render(<StudioRecorder onRecorded={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button'));
+        unmount();
+        await act(async () => resolveStream({ getTracks: () => [track] }));
+
+        expect(track.stop).toHaveBeenCalledOnce();
+        expect(recordStreamToWav).not.toHaveBeenCalled();
+    });
+
+    it('stops a recorder that finishes starting after unmount', async () => {
+        let resolveRecorder;
+        const recorderPromise = new Promise((resolve) => {
+            resolveRecorder = resolve;
+        });
+        const track = { stop: vi.fn() };
+        const stream = { getTracks: () => [track] };
+        const recorder = { stop: vi.fn().mockResolvedValue(new Blob()) };
+        setMediaDevices({ getUserMedia: vi.fn().mockResolvedValue(stream) });
+        recordStreamToWav.mockReturnValue(recorderPromise);
+
+        const { unmount } = render(<StudioRecorder onRecorded={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button'));
+        await act(async () => { await Promise.resolve(); });
+        unmount();
+        await act(async () => resolveRecorder(recorder));
+
+        expect(track.stop).toHaveBeenCalled();
+        expect(recorder.stop).toHaveBeenCalledOnce();
+    });
 });

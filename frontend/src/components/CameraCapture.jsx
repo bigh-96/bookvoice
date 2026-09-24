@@ -6,12 +6,19 @@ export default function CameraCapture({ onCapture }) {
     const videoRef = useRef(null);
     const cutoutRef = useRef(null);
     const streamRef = useRef(null);
+    const acquisitionRef = useRef(0);
     const [error, setError] = useState(null);
     const [capabilities, setCapabilities] = useState(null);
     const [torchOn, setTorchOn] = useState(false);
     const [zoom, setZoom] = useState(1);
 
+
+    const stopStream = (stream) => {
+        stream?.getTracks().forEach((track) => track.stop());
+    };
     const startCamera = async () => {
+        const acquisition = acquisitionRef.current + 1;
+        acquisitionRef.current = acquisition;
         setError(null);
         try {
             const mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -23,6 +30,10 @@ export default function CameraCapture({ onCapture }) {
                     aspectRatio: { ideal: 0.707 }, // ~1/√2 portrait
                 },
             });
+            if (acquisition !== acquisitionRef.current) {
+                stopStream(mediaStream);
+                return;
+            }
             streamRef.current = mediaStream;
             if (videoRef.current) {
                 videoRef.current.srcObject = mediaStream;
@@ -42,6 +53,7 @@ export default function CameraCapture({ onCapture }) {
 
             }
         } catch (err) {
+            if (acquisition !== acquisitionRef.current) return;
             console.error('Error accessing camera:', err);
             if (err.name === 'NotAllowedError') {
                 setError('Camera permission denied. Allow access in your browser settings.');
@@ -56,10 +68,9 @@ export default function CameraCapture({ onCapture }) {
     useEffect(() => {
         startCamera();
         return () => {
-            if (streamRef.current) {
-                streamRef.current.getTracks().forEach((track) => track.stop());
-                streamRef.current = null;
-            }
+            acquisitionRef.current += 1;
+            stopStream(streamRef.current);
+            streamRef.current = null;
         };
     }, []);
 
