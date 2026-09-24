@@ -1,0 +1,6 @@
+{
+    "entry": [
+        "src/main.jsx",
+        "public/theme-boot.js"
+    ]
+}
