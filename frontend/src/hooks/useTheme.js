@@ -19,7 +19,7 @@ export const PALETTES = [
     },
 ];
 
-export const MODES = ['system', 'light', 'dark'];
+const MODES = ['system', 'light', 'dark'];
 
 export const THEME_MODE_OPTIONS = [
     { id: 'light', name: 'Paper', description: 'Warm, quiet light' },
@@ -29,11 +29,8 @@ export const THEME_MODE_OPTIONS = [
 
 const LEGACY_PALETTES = new Set(['blue', 'sage', 'plum', 'sand']);
 
-export function isKnownPalette(value) {
-    return value === 'paper';
-}
 
-export function isKnownMode(value) {
+function isKnownMode(value) {
     return MODES.includes(value);
 }
 

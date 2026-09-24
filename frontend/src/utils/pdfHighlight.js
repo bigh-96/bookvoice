@@ -116,9 +116,3 @@ export function applyWordHighlight(textLayerEl, wordSpanMap, currentWord, prevSp
         if (prevSpanRef) prevSpanRef.current = span;
     }
 }
-
-export function clearPdfHighlights(root = document) {
-    root.querySelectorAll?.('.highlight-active')?.forEach((el) => {
-        el.classList.remove('highlight-active');
-    });
-}

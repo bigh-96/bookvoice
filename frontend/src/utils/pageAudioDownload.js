@@ -1,4 +1,4 @@
-export function safeExportFilename(value, fallback = 'book') {
+function safeExportFilename(value, fallback = 'book') {
     const title = String(value || fallback)
         .replace(/\.(pdf|epub|txt|md)$/i, '')
         .replace(/[<>:"/\\|?*]/g, '-');
@@ -10,7 +10,7 @@ export function safeExportFilename(value, fallback = 'book') {
     return printable || fallback;
 }
 
-export function pageAudioFilename(bookTitle, page) {
+function pageAudioFilename(bookTitle, page) {
     return `${safeExportFilename(bookTitle)}-page-${page}.wav`;
 }
 

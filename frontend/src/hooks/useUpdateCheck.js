@@ -116,5 +116,3 @@ export function useUpdateCheck() {
         startInstall,
     };
 }
-
-export default useUpdateCheck;

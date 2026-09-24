@@ -228,5 +228,3 @@ export function useToast() {
     }
     return ctx;
 }
-
-export { COALESCE_MS, EXIT_MS };

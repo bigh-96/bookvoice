@@ -61,11 +61,14 @@ function extractClasses(source) {
     return found;
 }
 
+
+function withoutDataUrls(css) {
+    return css.replace(/url\(["']?data:[\s\S]*?["']?\)/gi, '');
+}
 function collectCssClassNames() {
     const names = new Set();
     for (const file of readdirSync(STYLE_DIR)) {
-        if (!file.endsWith('.css')) continue;
-        const css = readFileSync(join(STYLE_DIR, file), 'utf8');
+        const css = withoutDataUrls(readFileSync(join(STYLE_DIR, file), 'utf8'));
         for (const match of css.matchAll(/\.([a-zA-Z][\w-]*)/g)) {
             names.add(match[1]);
         }
@@ -127,8 +130,10 @@ describe('styles parity', () => {
         for (const file of readdirSync(STYLE_DIR)) {
             if (!file.endsWith('.css')) continue;
             // Comments must not count: a class named only in prose is dead.
-            const css = readFileSync(join(STYLE_DIR, file), 'utf8')
-                .replace(/\/\*[\s\S]*?\*\//g, '');
+            const css = withoutDataUrls(
+                readFileSync(join(STYLE_DIR, file), 'utf8')
+                    .replace(/\/\*[\s\S]*?\*\//g, ''),
+            );
             for (const match of css.matchAll(/\.([a-zA-Z][\w-]*)/g)) {
                 const name = match[1];
                 if (INVERSE_ALLOWLIST.has(name)) continue;

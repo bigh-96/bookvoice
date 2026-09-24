@@ -1,7 +1,7 @@
 import { withDeviceIdentity } from './deviceIdentity';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`;
-export const AUDIO_BASE_URL = import.meta.env.VITE_AUDIO_BASE_URL || `${window.location.origin}`;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`;
+const AUDIO_BASE_URL = import.meta.env.VITE_AUDIO_BASE_URL || `${window.location.origin}`;
 
 function detailMessage(errorData, fallback) {
     const detail = errorData?.detail;
@@ -261,7 +261,7 @@ export async function cancelGeneration(requestId = null) {
  * Error raised when a narration is superseded by newer work (HTTP 499).
  * Callers can check `err.isSuperseded` to distinguish cancellation from failure.
  */
-export class GenerationSupersededError extends Error {
+class GenerationSupersededError extends Error {
     constructor(message = 'Narration was superseded by newer work') {
         super(message);
         this.name = 'GenerationSupersededError';
@@ -638,7 +638,8 @@ export function exportStudioRepair(projectId, repairId) {
     );
 }
 
-export function getStudioJob(jobId) {
+
+function getStudioJob(jobId) {
     return studioRequest(`/jobs/${encodeURIComponent(jobId)}`, {}, 'Could not read Studio progress.');
 }
 
