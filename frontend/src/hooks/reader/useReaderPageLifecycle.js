@@ -28,9 +28,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
  *   the page is clamped to 1.
  * @param {(page: number) => Promise<{ text: string, source: string, prepared?: any }>} args.resolveContent
  *   Fetches the page text. The hook does not interpret the result.
- * @param {(text: string, source: string, ctx: { page: number, kind: 'browse' | 'load', autoplay: boolean }) => void | Promise<void>} [args.onContent]
+ * @param {(text: string, source: string, ctx: { page: number, kind: 'browse' | 'load', autoplay: boolean, prepared?: any }) => void | Promise<void>} [args.onContent]
  *   Called on a fresh, non-stale resolution. The consumer updates the page
- *   text state and (for `kind: 'load'`) applies or generates audio.
+ *   text and prepared-audio state, and (for `kind: 'load'`) applies or generates audio.
  * @param {() => void} [args.onBeforeLoad]
  *   Called synchronously at the start of `loadPage`. The consumer pauses
  *   audio, resets the playlist, cancels generation, etc.
@@ -107,7 +107,12 @@ export function useReaderPageLifecycle({
                         await onContentRef.current(
                             resolved?.text,
                             resolved?.source,
-                            { page: target, kind, autoplay }
+                            {
+                                page: target,
+                                kind,
+                                autoplay,
+                                prepared: resolved?.prepared,
+                            }
                         );
                     }
                     if (requestId === requestIdRef.current) {

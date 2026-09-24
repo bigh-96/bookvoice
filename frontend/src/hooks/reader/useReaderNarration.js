@@ -70,6 +70,7 @@ export function useReaderNarration({
     const audioTimeOffsetRef = useRef(0);
     const streamAbortRef = useRef(null);
     const requestSeqRef = useRef(0);
+    const audioLoadGenerationRef = useRef(0);
     const cacheRef = useRef(createPageAudioCache({ maxEntries: 14 }));
     const savedResumeRef = useRef({ page: 0, time: 0 });
     const audioUrlRef = useRef(null);
@@ -189,7 +190,10 @@ export function useReaderNarration({
         setCurrentWord((current) => (current === next ? current : next));
     }, [audioRef]);
 
-    const applyReadyAudio = useCallback(async (entry, { autoplay = false } = {}) => {
+    const applyReadyAudio = useCallback(async (
+        entry,
+        { autoplay = false, requestGeneration } = {},
+    ) => {
         const audio = audioRef.current;
         if (!audio || !entry?.audioUrl) return;
         setWordTiming(entry);
@@ -201,10 +205,12 @@ export function useReaderNarration({
         try {
             await waitForAudioMetadata(audio);
         } catch (error) {
+            if (requestGeneration !== audioLoadGenerationRef.current) return;
             setTransport('idle');
             toast.error(error?.message || 'Audio could not be loaded.');
             return;
         }
+        if (requestGeneration !== audioLoadGenerationRef.current) return;
         let seekTime = 0;
         // One-shot resume: park the playhead at the saved position the
         // first time the restored page gets audio (browse included —
@@ -333,6 +339,7 @@ export function useReaderNarration({
     // audio first, then the session cache, then generation (only on an
     // explicit play — browsing parks cached audio silently).
     const startForLoadedPage = useCallback(async (page, text, prepared, { autoplay = false } = {}) => {
+        const requestGeneration = ++audioLoadGenerationRef.current;
         const preparedEntry = preparedPageAudioEntry({
             prepared,
             text,
@@ -342,13 +349,13 @@ export function useReaderNarration({
         });
         if (preparedEntry) {
             setAudioPage(page);
-            await applyReadyAudio(preparedEntry, { autoplay });
+            await applyReadyAudio(preparedEntry, { autoplay, requestGeneration });
             return;
         }
         const key = cacheKey(page, voiceIdRef.current, languageIdRef.current);
         if (cacheRef.current.hasReady(key)) {
             setAudioPage(page);
-            await applyReadyAudio(cacheRef.current.get(key), { autoplay });
+            await applyReadyAudio(cacheRef.current.get(key), { autoplay, requestGeneration });
             return;
         }
         if (!autoplay) return;
@@ -407,6 +414,7 @@ export function useReaderNarration({
     const naturalEndRef = useRef(false);
 
     const stopPlayback = useCallback(() => {
+        audioLoadGenerationRef.current += 1;
         streamAbortRef.current?.abort();
         streamAbortRef.current = null;
         cancelGeneration();
@@ -427,6 +435,7 @@ export function useReaderNarration({
     // new page resolves: abort the stream, tell the server to stop
     // generating, and silence the player.
     const teardownForNavigation = useCallback(() => {
+        audioLoadGenerationRef.current += 1;
         streamAbortRef.current?.abort();
         streamAbortRef.current = null;
         cancelGeneration();
@@ -498,6 +507,7 @@ export function useReaderNarration({
     // Unmount: abort any in-flight generation and stop the player
     // (the pre-migration viewer leaked this; this port closes the gap).
     useEffect(() => () => {
+        audioLoadGenerationRef.current += 1;
         streamAbortRef.current?.abort();
         cancelGeneration();
         const audio = audioRef.current;

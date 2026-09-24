@@ -15,6 +15,11 @@ vi.mock('../../utils/api', () => ({
     pronounceText: vi.fn(),
 }));
 
+
+vi.mock('../../utils/media', async (importOriginal) => ({
+    ...(await importOriginal()),
+    waitForAudioMetadata: vi.fn(async (audio) => audio),
+}));
 vi.mock('../../utils/playlistController', () => ({
     buildPlaylist: (chunks) => ({
         chunks,
@@ -25,6 +30,14 @@ vi.mock('../../utils/playlistController', () => ({
 
 import { useReaderNarration } from './useReaderNarration';
 import { narrateTextStream } from '../../utils/api';
+
+import { waitForAudioMetadata } from '../../utils/media';
+
+function deferred() {
+    let resolve;
+    const promise = new Promise((done) => { resolve = done; });
+    return { promise, resolve };
+}
 
 function makeAudioElement() {
     const listeners = new Map();
@@ -49,7 +62,7 @@ function makeAudioElement() {
             const set = listeners.get(event);
             if (set) for (const fn of set) fn({});
         },
-        play() { return Promise.resolve(); },
+        play: vi.fn(function play() { return Promise.resolve(); }),
         pause() { this.paused = true; },
     };
     return audio;
@@ -77,6 +90,62 @@ function makeArgs(overrides = {}) {
         ...overrides,
     };
 }
+
+describe('useReaderNarration request scoping', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        waitForAudioMetadata.mockImplementation(async (audio) => audio);
+    });
+
+    it('does not seek or play stale ready audio after a newer page load', async () => {
+        const firstMetadata = deferred();
+        const secondMetadata = deferred();
+        waitForAudioMetadata
+            .mockReturnValueOnce(firstMetadata.promise)
+            .mockReturnValueOnce(secondMetadata.promise);
+        const args = makeArgs();
+        const { result } = renderHook(() => useReaderNarration(args));
+
+        act(() => {
+            void result.current.startForLoadedPage(1, 'Page one', {
+                text: 'Page one',
+                audioUrl: '/audio/one.wav',
+                audio: { duration: 5 },
+            }, { autoplay: true });
+            void result.current.startForLoadedPage(2, 'Page two', {
+                text: 'Page two',
+                audioUrl: '/audio/two.wav',
+                audio: { duration: 9 },
+            }, { autoplay: true });
+        });
+
+        await act(async () => { secondMetadata.resolve(args.audioRef.current); });
+        expect(args.audioRef.current.play).toHaveBeenCalledTimes(1);
+        await act(async () => { firstMetadata.resolve(args.audioRef.current); });
+        expect(args.audioRef.current.play).toHaveBeenCalledTimes(1);
+        expect(args.audioRef.current.currentTime).toBe(0);
+    });
+
+    it('does not seek or play ready audio after unmount', async () => {
+        const metadata = deferred();
+        waitForAudioMetadata.mockReturnValueOnce(metadata.promise);
+        const args = makeArgs();
+        const { result, unmount } = renderHook(() => useReaderNarration(args));
+
+        act(() => {
+            void result.current.startForLoadedPage(1, 'Page one', {
+                text: 'Page one',
+                audioUrl: '/audio/one.wav',
+                audio: { duration: 5 },
+            }, { autoplay: true });
+        });
+        unmount();
+        await act(async () => { metadata.resolve(args.audioRef.current); });
+
+        expect(args.audioRef.current.play).not.toHaveBeenCalled();
+        expect(args.audioRef.current.currentTime).toBe(0);
+    });
+});
 
 describe('useReaderNarration naturalEndRef', () => {
     beforeEach(() => {

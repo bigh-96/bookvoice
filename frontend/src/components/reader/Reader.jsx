@@ -161,9 +161,6 @@ export default function Reader() {
     // escape hatch needs it), but the lifecycle's onContent needs the
     // hook — the ref bridges the declaration cycle.
     const narrationRef = useRef(null);
-    // The prepared-page record from the latest content resolution; the
-    // lifecycle passes only (text, source, ctx) to onContent.
-    const preparedRef = useRef(null);
     // Auto-open guard for the `?book=<id>` deep link (desktop shell,
     // .bookvoice double-click, addresses card): open at most once.
     const deepLinkOpenedRef = useRef(false);
@@ -201,7 +198,7 @@ export default function Reader() {
                     setIsOcring,
                 });
                 setPageText(text);
-                preparedRef.current = null;
+                setCurrentPreparedAudio(null);
                 if (libraryBookIdRef.current) {
                     savePreparedPage(
                         libraryBookIdRef.current,
@@ -224,10 +221,10 @@ export default function Reader() {
 
     // One resolver for both book kinds: prepared pages win when a profile has
     // them; otherwise embedded PDF text is extracted and text books fetch
-    // their server page. OCR remains an explicit Reader action.
+    // their server page. It stays side-effect free so the lifecycle's request
+    // generation decides which resolution may update prepared-audio state.
     const resolveContent = useCallback(async (page) => {
-        setCurrentPreparedAudio(null);
-        const result = await resolvePageContent({
+        return resolvePageContent({
             bookId: libraryBookIdRef.current,
             profileId: activeProfileIdRef.current,
             page,
@@ -236,11 +233,6 @@ export default function Reader() {
                 ? (p) => serverPages.fetchPage(libraryBookIdRef.current, p)
                 : (p) => pdfDocument.preparePageText(p),
         });
-        preparedRef.current = result.prepared ?? null;
-        setCurrentPreparedAudio(result.prepared?.audioUrl
-            ? { ...result.prepared, page }
-            : null);
-        return result;
     }, [serverPages, pdfDocument]);
 
     const lifecycle = useReaderPageLifecycle({
@@ -250,6 +242,9 @@ export default function Reader() {
             setPageText(text);
             pageNumberRef.current = ctx.page;
             setPageNumber(ctx.page);
+            setCurrentPreparedAudio(ctx.prepared?.audioUrl
+                ? { ...ctx.prepared, page: ctx.page }
+                : null);
             // A "load" narrates the page (or parks cached/prepared
             // audio when merely browsing). Fire-and-forget: generation
             // takes seconds and the text must paint now.
@@ -257,7 +252,7 @@ export default function Reader() {
                 void narrationRef.current?.startForLoadedPage(
                     ctx.page,
                     text,
-                    preparedRef.current,
+                    ctx.prepared,
                     { autoplay: ctx.autoplay },
                 );
             }

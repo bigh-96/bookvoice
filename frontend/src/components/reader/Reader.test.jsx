@@ -157,6 +157,32 @@ describe('Reader', () => {
         api.saveUserConfig.mockResolvedValue({ version: '1.7.0', config: {} });
     });
 
+    it('keeps current prepared audio when an older page resolution finishes last', async () => {
+        let resolveFirstPage;
+        api.getPreparedPage.mockImplementation((_bookId, _profileId, page) => {
+            if (page === 1) {
+                return new Promise((resolve) => { resolveFirstPage = resolve; });
+            }
+            return Promise.resolve({
+                text: 'Prepared page two.',
+                audioUrl: '/audio/page-2.wav',
+                wordTimings: [],
+                audio: { duration: 8 },
+            });
+        });
+        const { container } = render(<Reader />);
+        fireEvent.click(await screen.findByRole('button', { name: /Seed book/ }));
+        await waitFor(() => expect(api.getPreparedPage).toHaveBeenCalledWith('book-1', 'profile-1', 1));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+        await findPageText(container, /Prepared page two/);
+        fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+        expect(screen.getByRole('button', { name: 'Download page audio' })).toBeEnabled();
+
+        await act(async () => { resolveFirstPage(null); });
+        expect(screen.getByRole('button', { name: 'Download page audio' })).toBeEnabled();
+    });
+
     it('shows prepared page export options only while the current page has audio', async () => {
         const unprepared = render(<Reader />);
         fireEvent.click(await screen.findByRole('button', { name: /Seed book/ }));
