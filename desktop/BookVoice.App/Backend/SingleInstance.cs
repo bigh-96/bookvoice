@@ -91,40 +91,43 @@ internal sealed class SingleInstance : IDisposable
         {
             throw new InvalidOperationException("Only the primary shell can listen for activations.");
         }
-        var thread = new Thread(() =>
+        for (var slot = 0; slot < 2; slot++)
         {
-            while (!_stopping)
+            var thread = new Thread(() => ListenLoop(callback))
             {
-                try
-                {
-                    // MaxAllowedServerInstances keeps a listener instance
-                    // available across the short gap between payloads.
-                    using var pipe = new NamedPipeServerStream(
-                        _pipeName,
-                        PipeDirection.In,
-                        NamedPipeServerStream.MaxAllowedServerInstances,
-                        PipeTransmissionMode.Byte,
-                        SecurePipeOptions);
-                    pipe.WaitForConnection();
-                    if (_stopping)
-                    {
-                        continue;
-                    }
-                    using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, leaveOpen: true);
-                    var payload = reader.ReadToEnd();
-                    callback(TryParse(payload));
-                }
-                catch (Exception ex) when (!_stopping && ex is IOException or UnauthorizedAccessException)
-                {
-                    ShellLog.Write($"single-instance activation listener error: {ex.Message}");
-                }
-            }
-        })
+                IsBackground = true,
+                Name = $"BookVoiceActivationListener{slot + 1}",
+            };
+            thread.Start();
+        }
+    }
+
+    private void ListenLoop(Action<string?> callback)
+    {
+        while (!_stopping)
         {
-            IsBackground = true,
-            Name = "BookVoiceActivationListener",
-        };
-        thread.Start();
+            try
+            {
+                using var pipe = new NamedPipeServerStream(
+                    _pipeName,
+                    PipeDirection.In,
+                    NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte,
+                    SecurePipeOptions);
+                pipe.WaitForConnection();
+                if (_stopping)
+                {
+                    continue;
+                }
+                using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, leaveOpen: true);
+                var payload = reader.ReadToEnd();
+                callback(TryParse(payload));
+            }
+            catch (Exception ex) when (!_stopping && ex is IOException or UnauthorizedAccessException)
+            {
+                ShellLog.Write($"single-instance activation listener error: {ex.Message}");
+            }
+        }
     }
 
     internal static string? TryParse(string payload)
