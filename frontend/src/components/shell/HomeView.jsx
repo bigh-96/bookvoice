@@ -15,7 +15,7 @@ const BOOK_ACCEPT = '.pdf,.epub,.txt,.md,.bookvoice,application/pdf,application/
  */
 export default function HomeView({ lastBookId, onOpenBook, onNavigate, onError }) {
     const toast = useToast();
-    const { books, isLoading, refresh } = usePreparedLibrary({ onError });
+    const { books, isLoading, error, retry, refresh } = usePreparedLibrary({ onError });
     const [isAdding, setIsAdding] = useState(false);
     const fileInputRef = useRef(null);
 
@@ -58,6 +58,13 @@ export default function HomeView({ lastBookId, onOpenBook, onNavigate, onError }
                 </p>
             </section>
 
+            {error && (
+                <section className="empty-state" role="alert" aria-labelledby="home-library-error-heading">
+                    <p className="empty-state-title" id="home-library-error-heading">Your library could not load</p>
+                    <p className="empty-state-hint">{error.message || 'Try loading your library again.'}</p>
+                    <Button onClick={retry}>Retry loading your library</Button>
+                </section>
+            )}
             {continueBooks.length > 0 && (
                 <section className="home-section" aria-labelledby="home-continue-heading">
                     <h2 className="home-section-heading" id="home-continue-heading">Continue reading</h2>

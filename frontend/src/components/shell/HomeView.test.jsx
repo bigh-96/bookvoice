@@ -7,6 +7,8 @@ vi.mock('../../hooks/reader/usePreparedLibrary', () => ({
     usePreparedLibrary: () => ({
         books: HomeView.__books ?? [],
         isLoading: HomeView.__isLoading ?? false,
+        error: HomeView.__error ?? null,
+        retry: HomeView.__retry ?? vi.fn(),
         refresh: vi.fn(async () => {}),
         setBooks: vi.fn(),
     }),
@@ -138,5 +140,20 @@ describe('HomeView', () => {
         expect(onNavigate).toHaveBeenCalledWith('scan');
         fireEvent.click(screen.getByRole('button', { name: 'Open Studio' }));
         expect(onNavigate).toHaveBeenCalledWith('studio');
+    });
+    it('shows a retryable load error instead of an empty library', () => {
+        const retry = vi.fn();
+        HomeView.__error = new Error('Library service is offline');
+        HomeView.__retry = retry;
+        try {
+            renderHome();
+            expect(screen.getByRole('alert')).toHaveTextContent('Library service is offline');
+            expect(screen.getByRole('button', { name: 'Retry loading your library' })).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('button', { name: 'Retry loading your library' }));
+            expect(retry).toHaveBeenCalledTimes(1);
+        } finally {
+            HomeView.__error = null;
+            HomeView.__retry = null;
+        }
     });
 });

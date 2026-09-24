@@ -18,6 +18,8 @@ vi.mock('../../hooks/reader/usePreparedLibrary', () => ({
     usePreparedLibrary: () => ({
         books,
         isLoading: false,
+        error: LibraryView.__error ?? null,
+        retry: LibraryView.__retry ?? vi.fn(),
         refresh: vi.fn(async () => {}),
         setBooks: vi.fn(),
     }),
@@ -221,5 +223,20 @@ describe('LibraryView', () => {
         fireEvent.change(input, { target: { files: [new File(['x'], 'book.pdf', { type: 'application/pdf' })] } });
 
         await waitFor(() => expect(onOpenBook).toHaveBeenCalledWith(expect.objectContaining({ id: 'b9' })));
+    });
+    it('shows a retryable load error instead of an empty library', () => {
+        const retry = vi.fn();
+        LibraryView.__error = new Error('Library service is offline');
+        LibraryView.__retry = retry;
+        try {
+            renderLibrary();
+            expect(screen.getByRole('alert')).toHaveTextContent('Library service is offline');
+            expect(screen.getByRole('button', { name: 'Retry loading your library' })).toBeInTheDocument();
+            fireEvent.click(screen.getByRole('button', { name: 'Retry loading your library' }));
+            expect(retry).toHaveBeenCalledTimes(1);
+        } finally {
+            LibraryView.__error = null;
+            LibraryView.__retry = null;
+        }
     });
 });

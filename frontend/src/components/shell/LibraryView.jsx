@@ -139,7 +139,7 @@ function BookRowMenu({ book, job, actions, ready, onDelete }) {
  * (prepare, export) sit beside each row — never more than one level deep.
  */
 export default function LibraryView({ onOpenBook, onError }) {
-    const { books, isLoading, refresh } = usePreparedLibrary({ onError });
+    const { books, isLoading, error, retry, refresh } = usePreparedLibrary({ onError });
     const { config } = useUserConfig();
     const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -209,6 +209,13 @@ export default function LibraryView({ onOpenBook, onError }) {
                     onChange={handleAddBook}
                 />
             </div>
+            {error && (
+                <div className="empty-state" role="alert" aria-labelledby="library-load-error-heading">
+                    <p className="empty-state-title" id="library-load-error-heading">Your library could not load</p>
+                    <p className="empty-state-hint">{error.message || 'Try loading your library again.'}</p>
+                    <Button onClick={retry}>Retry loading your library</Button>
+                </div>
+            )}
 
             {isLoading && (
                 <div className="library-list" aria-busy="true">
@@ -217,7 +224,7 @@ export default function LibraryView({ onOpenBook, onError }) {
                 </div>
             )}
 
-            {!isLoading && books.length === 0 && (
+            {!isLoading && !error && books.length === 0 && (
                 <div className="empty-state">
                     <BookOpen size={28} className="empty-state-icon" aria-hidden="true" />
                     <p className="empty-state-title">No books yet</p>
@@ -230,7 +237,7 @@ export default function LibraryView({ onOpenBook, onError }) {
                 </div>
             )}
 
-            {!isLoading && books.length > 0 && (
+            {!isLoading && !error && books.length > 0 && (
                 <div className="library-list">
                     {books.map((book) => (
                         <PreparedBookRow

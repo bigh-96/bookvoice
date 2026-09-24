@@ -26,14 +26,19 @@ import { listPreparedBooks } from '../../utils/api';
 export function usePreparedLibrary({ onError } = {}) {
     const [books, setBooks] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState(null);
 
     const refresh = useCallback(async () => {
+        setIsLoading(true);
+        setError(null);
         try {
             const next = await listPreparedBooks();
             setBooks(Array.isArray(next) ? next : []);
             return next;
-        } catch (error) {
-            if (onError) onError(error instanceof Error ? error : new Error(String(error)));
+        } catch (loadError) {
+            const err = loadError instanceof Error ? loadError : new Error(String(loadError));
+            setError(err);
+            if (onError) onError(err);
             return null;
         } finally {
             setIsLoading(false);
@@ -47,9 +52,12 @@ export function usePreparedLibrary({ onError } = {}) {
                 const next = await listPreparedBooks();
                 if (cancelled) return;
                 setBooks(Array.isArray(next) ? next : []);
-            } catch (error) {
+                setError(null);
+            } catch (loadError) {
                 if (cancelled) return;
-                if (onError) onError(error instanceof Error ? error : new Error(String(error)));
+                const err = loadError instanceof Error ? loadError : new Error(String(loadError));
+                setError(err);
+                if (onError) onError(err);
             } finally {
                 if (!cancelled) setIsLoading(false);
             }
@@ -60,5 +68,5 @@ export function usePreparedLibrary({ onError } = {}) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    return { books, isLoading, refresh, setBooks };
+    return { books, isLoading, error, refresh, retry: refresh, setBooks };
 }
