@@ -118,6 +118,14 @@ class CheckTests(unittest.TestCase):
         fetch.assert_not_called()
         self.assertEqual(result["latest"], "2.7.0")
 
+    def test_https_only_manifest_url(self):
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            update_service._https_url("http://example.test/release.json")
+        self.assertEqual(
+            update_service._https_url("https://example.test/release.json"),
+            "https://example.test/release.json",
+        )
+
 
 class ManifestTrustTests(unittest.TestCase):
     def _manifest(self, **overrides):

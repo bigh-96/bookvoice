@@ -38,6 +38,12 @@ from pathlib import Path
 from services.access_service import server_mode
 from services.config_service import app_version, get_config
 
+def _https_url(value: str) -> str:
+    url = str(value or "").strip()
+    if not url.lower().startswith("https://"):
+        raise ValueError("Only HTTPS URLs are allowed for updates.")
+    return url
+
 REPOSITORY = "hussamsoft/bookvoice"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPOSITORY}/releases"
@@ -139,9 +145,8 @@ def _write_cache(payload: dict) -> None:
 
 def _fetch_latest_tag() -> str:
     request = urllib.request.Request(
-        LATEST_RELEASE_API,
+        _https_url(LATEST_RELEASE_API),
         headers={
-            # GitHub rejects requests without a User-Agent.
             "User-Agent": f"BookVoice/{app_version()}",
             "Accept": "application/vnd.github+json",
         },
@@ -245,15 +250,11 @@ def staged_installer(version: str) -> Path | None:
 
 
 def _fetch_manifest(tag: str) -> dict:
-    url = f"{RELEASES_URL}/download/{tag}/release-assets.json"
+    url = _https_url(f"{RELEASES_URL}/download/{tag}/release-assets.json")
     with urllib.request.urlopen(url, timeout=NETWORK_TIMEOUT) as response:
         manifest = json.load(response)
     if not isinstance(manifest, dict):
         raise RuntimeError("The release manifest was not an object.")
-    # Same trust rules setup_bootstrapper.validate_manifest applies, but
-    # against the version being fetched instead of the one frozen into this
-    # build -- that pin is what makes an installed copy unable to see a newer
-    # release in the first place.
     if (
         manifest.get("schemaVersion") != 1
         or manifest.get("repository") != REPOSITORY
@@ -309,7 +310,7 @@ def download_installer(version: str, *, tag: str | None = None) -> Path:
     partial = target.with_suffix(target.suffix + f".{os.getpid()}.part")
     _set_status(state="downloading", version=safe_version, received=0, total=total, error=None)
 
-    url = f"{RELEASES_URL}/download/{tag}/{LAUNCHER_ASSET}"
+    url = _https_url(f"{RELEASES_URL}/download/{tag}/{LAUNCHER_ASSET}")
     received = 0
     try:
         with urllib.request.urlopen(url, timeout=NETWORK_TIMEOUT) as response, partial.open("wb") as output:

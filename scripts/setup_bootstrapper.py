@@ -13,6 +13,12 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
+def _https_url(value: str) -> str:
+    url = str(value or "").strip()
+    if not url.lower().startswith("https://"):
+        raise RuntimeError("Only HTTPS URLs are allowed for installer downloads.")
+    return url
+
 
 REPOSITORY = "hussamsoft/bookvoice"
 
@@ -158,11 +164,12 @@ def download(url: str, target: Path, expected: dict, progress=None, cancel_event
     if progress:
         progress(min(received, total), total)
 
+    safe_url = _https_url(url)
     resume_attempts = 0
     while True:
         try:
             response = urllib.request.urlopen(
-                urllib.request.Request(url, headers=headers), timeout=60
+                urllib.request.Request(safe_url, headers=headers), timeout=60
             )
             break
         except urllib.error.HTTPError as error:
@@ -201,9 +208,8 @@ def download(url: str, target: Path, expected: dict, progress=None, cancel_event
         raise RuntimeError(f"Checksum verification failed for {target.name}")
     os.replace(partial, target)
 
-
 def fetch_manifest(manifest_url: str) -> dict:
-    with urllib.request.urlopen(manifest_url, timeout=30) as response:
+    with urllib.request.urlopen(_https_url(manifest_url), timeout=30) as response:
         if response.length is not None and response.length > MAX_MANIFEST_BYTES:
             raise RuntimeError(
                 f"Manifest payload {response.length} bytes exceeds "
@@ -224,7 +230,7 @@ def resolve_latest_tag() -> str:
     --latest is the opt-in escape from that pin.
     """
     request = urllib.request.Request(
-        f"https://api.github.com/repos/{REPOSITORY}/releases/latest",
+        _https_url(f"https://api.github.com/repos/{REPOSITORY}/releases/latest"),
         headers={
             "User-Agent": f"BookVoice-Setup/{RELEASE_VERSION}",
             "Accept": "application/vnd.github+json",

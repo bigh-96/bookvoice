@@ -234,6 +234,12 @@ class BootstrapperContractTests(unittest.TestCase):
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         self.assertEqual(setup_bootstrapper.RELEASE_VERSION, version)
         self.assertIn(f"/download/v{version}/", setup_bootstrapper.DEFAULT_MANIFEST_URL)
+    def test_bootstrapper_rejects_non_https_urls(self):
+        for value in ("http://example.test/manifest.json", "file:///tmp/manifest.json"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(RuntimeError, "HTTPS"):
+                    setup_bootstrapper._https_url(value)
+
 
     def test_validate_manifest_rejects_untrusted_payloads(self):
         manifest = {
