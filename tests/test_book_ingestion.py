@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import io
 import os
 import sys
 import tempfile
@@ -16,11 +15,10 @@ BACKEND = ROOT / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from fastapi import HTTPException  # noqa: E402
-
-from services import book_library_service as library  # noqa: E402
-from services import book_text_extraction as extraction  # noqa: E402
-from routes import books as book_routes  # noqa: E402
+from fastapi import HTTPException
+from routes import books as book_routes
+from services import book_library_service as library
+from services import book_text_extraction as extraction
 
 
 def build_epub(path: Path, *, long_chapter_chars: int = 0) -> None:

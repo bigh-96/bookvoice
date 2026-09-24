@@ -1,29 +1,29 @@
 from __future__ import annotations
 
 import asyncio
-import io
 import hashlib
+import io
 import json
 import os
 import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import wave
 import zipfile
 from concurrent.futures import Future
 from pathlib import Path
 from unittest.mock import Mock, patch
-import time
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from services import book_library_service as library  # noqa: E402
-from routes import books as book_routes  # noqa: E402
+from routes import books as book_routes
+from services import book_library_service as library
 
 
 def valid_wav_bytes() -> bytes:

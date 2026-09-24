@@ -288,14 +288,12 @@ class BootstrapperContractTests(unittest.TestCase):
                 setup_bootstrapper,
                 "plan_assets",
                 return_value=(target, [msi_name, "missing.file"]),
-            ):
-                with patch.object(
-                    setup_bootstrapper,
-                    "download",
-                    side_effect=RuntimeError("offline"),
-                ) as download_mock:
-                    with self.assertRaises(RuntimeError):
-                        setup_bootstrapper.ensure_files(manifest, str(source), "user")
+            ), patch.object(
+                setup_bootstrapper,
+                "download",
+                side_effect=RuntimeError("offline"),
+            ) as download_mock, self.assertRaises(RuntimeError):
+                setup_bootstrapper.ensure_files(manifest, str(source), "user")
 
             # The already-valid MSI was skipped; only the missing cabinet
             # triggered a download attempt.
@@ -319,9 +317,8 @@ class BootstrapperContractTests(unittest.TestCase):
             setup_bootstrapper.urllib.request,
             "urlopen",
             return_value=Response(),
-        ):
-            with self.assertRaises(RuntimeError):
-                setup_bootstrapper.fetch_manifest("https://example.test/manifest.json")
+        ), self.assertRaises(RuntimeError):
+            setup_bootstrapper.fetch_manifest("https://example.test/manifest.json")
 
 
 
@@ -477,14 +474,13 @@ class DownloadMatrixTests(unittest.TestCase):
             setup_bootstrapper.urllib.request,
             "urlopen",
             return_value=CancellingResponse(206, chunks),
-        ):
-            with self.assertRaises(setup_bootstrapper.InstallCancelled):
-                setup_bootstrapper.download(
-                    self.url,
-                    target,
-                    self.expected,
-                    cancel_event=event,
-                )
+        ), self.assertRaises(setup_bootstrapper.InstallCancelled):
+            setup_bootstrapper.download(
+                self.url,
+                target,
+                self.expected,
+                cancel_event=event,
+            )
         self.assertTrue((self.dir / "cab1.cab.part").exists())
         self.assertFalse(target.exists())
 
@@ -583,8 +579,9 @@ class ElevationTests(unittest.TestCase):
 
 class BuildMsiAnchorTests(unittest.TestCase):
     def test_wxs_writes_install_path_anchor(self):
-        import build_msi
         from xml.etree import ElementTree as ET
+
+        import build_msi
 
         with tempfile.TemporaryDirectory() as temp_dir:
             dist = Path(temp_dir) / "dist"

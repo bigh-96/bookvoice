@@ -14,7 +14,11 @@ import zipfile
 from concurrent.futures import CancelledError
 from pathlib import Path, PurePosixPath
 
-from services.book_text_extraction import extract_epub, extract_plain_text, split_into_pages
+from services.book_text_extraction import (
+    extract_epub,
+    extract_plain_text,
+    split_into_pages,
+)
 from services.config_service import app_version
 from services.path_utils import (
     RUNTIME_RECORD_TTL_SECONDS,

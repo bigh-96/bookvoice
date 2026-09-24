@@ -7,6 +7,7 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
+
 CONTAINER_PATH = "META-INF/container.xml"
 _XHTML_SUFFIXES = (".xhtml", ".html", ".htm", ".xml")
 DEFAULT_PAGE_MAX_CHARS = 6000
