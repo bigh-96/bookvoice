@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from './Toast';
 import VoiceStudio from './VoiceStudio';
@@ -73,6 +73,41 @@ describe('VoiceStudio', () => {
         expect(screen.getByRole('heading', { level: 1, name: /Voice Studio project/i })).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: /Create narration/i })).toHaveAttribute('aria-selected', 'true');
         expect(screen.getByRole('tab', { name: /Repair media/i })).toBeInTheDocument();
+    }, 15_000);
+
+    it('keeps the latest project when A/B selections resolve out of order', async () => {
+        const projectB = {
+            ...project,
+            id: 'b'.repeat(32),
+            name: 'Project B',
+            script: 'Latest selection.',
+        };
+        studioSession.clearSession();
+        api.listStudioProjects.mockResolvedValue([project, projectB]);
+        api.getStudioWorkspace.mockImplementation(async () => ({
+            projects: [project, projectB],
+            legacyProjectsAvailable: false,
+        }));
+        let resolveA;
+        let resolveB;
+        api.getStudioProject.mockImplementation((id) => new Promise((resolve) => {
+            if (id === project.id) resolveA = () => resolve(project);
+            else resolveB = () => resolve(projectB);
+        }));
+
+        renderStudio();
+        const openA = await screen.findByRole('button', { name: 'Open Demo voice project' });
+        const openB = screen.getByRole('button', { name: 'Open Project B' });
+        fireEvent.click(openA);
+        fireEvent.click(openB);
+
+        await act(async () => { resolveB(); });
+        await screen.findByDisplayValue('Latest selection.');
+        await act(async () => { resolveA(); });
+
+        expect(screen.getByDisplayValue('Latest selection.')).toBeInTheDocument();
+        expect(screen.queryByDisplayValue('The corrected sentence.')).not.toBeInTheDocument();
+        expect(studioSession.getActiveProjectId()).toBe(projectB.id);
     }, 15_000);
 
     it('offers media-derived voice cloning inside Create Narration', async () => {

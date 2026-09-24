@@ -31,6 +31,7 @@ export default function VoiceStudio() {
     const { modelReady, modelError, modelStatusDetail, deviceInfo, retryLoad } = ttsStatus;
     const mountedRef = useRef(true);
     const pollControllerRef = useRef(null);
+    const projectOpenGenerationRef = useRef(0);
     const [projects, setProjects] = useState([]);
     const [project, setProject] = useState(null);
     const [voices, setVoices] = useState([]);
@@ -42,13 +43,16 @@ export default function VoiceStudio() {
     const [projectPendingDelete, setProjectPendingDelete] = useState(null);
 
     const openProject = useCallback(async (projectId) => {
+        const requestGeneration = ++projectOpenGenerationRef.current;
         if (!projectId) {
-            setProject(null);
-            window.dispatchEvent(new CustomEvent('bookvoice:studio-project', { detail: null }));
+            if (mountedRef.current) {
+                setProject(null);
+                window.dispatchEvent(new CustomEvent('bookvoice:studio-project', { detail: null }));
+            }
             return null;
         }
         const opened = await getStudioProject(projectId);
-        if (mountedRef.current) {
+        if (mountedRef.current && requestGeneration === projectOpenGenerationRef.current) {
             setProject(opened);
             window.dispatchEvent(new CustomEvent('bookvoice:studio-project', {
                 detail: { id: opened.id, name: opened.name || 'Untitled project' },
@@ -104,6 +108,7 @@ export default function VoiceStudio() {
         load();
         return () => {
             mountedRef.current = false;
+            projectOpenGenerationRef.current += 1;
             pollControllerRef.current?.abort();
         };
     }, [openProject]);
