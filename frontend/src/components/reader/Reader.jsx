@@ -137,6 +137,7 @@ export default function Reader() {
     const activeProfileIdRef = useRef(null);
     const isTextBookRef = useRef(false);
     const audioRef = useRef(null);
+    const lifecycleRef = useRef(null);
     const progressSaveFailedRef = useRef(false);
     // Leading-edge throttle for the prepared-book progress mirror.
     // The closure stored in `progressPendingFlushRef` is rebuilt on
@@ -171,7 +172,13 @@ export default function Reader() {
 
     const { bookmarks, toggle, set: setBookmarks, isBookmarked } = useBookmarks({ initial: [] });
     const zoom = useReaderZoom({ initial: 1 });
-    const transport = useReaderTransport(audioRef);
+    const transport = useReaderTransport(audioRef, {
+        onPrevious: () => {
+            if (pageNumberRef.current > 1) lifecycleRef.current?.browsePage(pageNumberRef.current - 1);
+        },
+        onNext: () => lifecycleRef.current?.browsePage(pageNumberRef.current + 1),
+    });
+    const { updateMediaMetadata } = transport;
     const { books, isLoading: libraryIsLoading, refresh, setBooks } = usePreparedLibrary({
         onError: useCallback((error) => {
             toast.error(error.message || 'Could not load the prepared-book library.');
@@ -180,6 +187,11 @@ export default function Reader() {
 
     const pdfDocument = usePdfDocument({ file, fileRef, toast });
     const currentBook = books.find((book) => book.id === libraryBookId) || null;
+    useEffect(() => {
+        updateMediaMetadata({
+            title: currentBook?.title || file?.name || 'Reader',
+        });
+    }, [currentBook?.title, file?.name, updateMediaMetadata]);
     const activeProfile = activePreparedProfile(currentBook);
     const exportProfile = activeProfile || (currentBook?.activeProfileId
         ? { id: currentBook.activeProfileId }
@@ -278,6 +290,9 @@ export default function Reader() {
             toast.error(error.message || 'Could not open that page.');
         }, [toast]),
     });
+    useEffect(() => {
+        lifecycleRef.current = lifecycle;
+    }, [lifecycle]);
 
     const getPage = useCallback(() => pageNumberRef.current, []);
     const narration = useReaderNarration({

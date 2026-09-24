@@ -1,4 +1,11 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+    clearMediaSession,
+    setActionHandlers,
+    setPlaybackState,
+    setPositionState,
+    updateMediaSession,
+} from '../../utils/mediaSession';
 import { useAudioTransport } from '../useAudioTransport';
 
 /**
@@ -38,9 +45,63 @@ import { useAudioTransport } from '../useAudioTransport';
  *   clearPlaylistTimeline: () => void,
  * }}
  */
-export function useReaderTransport(audioRef) {
+export function useReaderTransport(audioRef, {
+    mediaTitle = 'Reader',
+    mediaArtist = 'BookVoice',
+    mediaAlbum = 'BookVoice',
+    onPrevious,
+    onNext,
+} = {}) {
     const timelineRef = useRef(null);
     const transport = useAudioTransport(audioRef, timelineRef);
+    const isPlayingRef = useRef(false);
+    useEffect(() => {
+        isPlayingRef.current = transport.isPlaying;
+    }, [transport.isPlaying]);
+    const {
+        toggle: transportToggle,
+        stop: transportStop,
+        seekTo: transportSeekTo,
+        skipBy: transportSkipBy,
+    } = transport;
+
+    const updateMediaMetadata = useCallback((metadata = {}) => {
+        updateMediaSession({
+            title: metadata.title ?? mediaTitle,
+            artist: metadata.artist ?? mediaArtist,
+            album: metadata.album ?? mediaAlbum,
+            artwork: metadata.artwork,
+        });
+    }, [mediaAlbum, mediaArtist, mediaTitle]);
+
+    useEffect(() => {
+        updateMediaMetadata();
+    }, [updateMediaMetadata]);
+
+    useEffect(() => {
+        setPlaybackState(transport.isPlaying);
+        setPositionState({
+            duration: transport.duration,
+            position: transport.currentTime,
+            rate: transport.playbackRate,
+        });
+    }, [transport.currentTime, transport.duration, transport.isPlaying, transport.playbackRate]);
+
+    useEffect(() => {
+        setActionHandlers({
+            play: () => (isPlayingRef.current ? undefined : transportToggle()),
+            pause: () => (isPlayingRef.current ? transportToggle() : undefined),
+            stop: transportStop,
+            seekbackward: () => transportSkipBy(-10),
+            seekforward: () => transportSkipBy(10),
+            seekto: (event) => transportSeekTo(event?.seekTime ?? event?.seekOffset),
+            previoustrack: onPrevious,
+            nexttrack: onNext,
+        });
+        return () => setActionHandlers(null);
+    }, [onNext, onPrevious, transportSeekTo, transportSkipBy, transportStop, transportToggle]);
+
+    useEffect(() => () => clearMediaSession(), []);
 
     const installPlaylistTimeline = useCallback((timeline) => {
         timelineRef.current = timeline || null;
@@ -53,6 +114,7 @@ export function useReaderTransport(audioRef) {
     return {
         ...transport,
         installPlaylistTimeline,
+        updateMediaMetadata,
         clearPlaylistTimeline,
     };
 }

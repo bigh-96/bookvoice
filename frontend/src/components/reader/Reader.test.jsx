@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import Reader from './Reader';
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: '/pdf.worker.mjs' }));
 
 // After F-08 (word-highlight wiring) the page text is split into per-word
 // spans, so legacy `findByText(/Server page 1 text/)` no longer matches —
@@ -781,5 +782,55 @@ describe('Reader', () => {
         fireEvent.change(jump, { target: { value: '999' } });
         fireEvent.submit(jump.closest('form'));
         await findPageText(container, /Server page 12 text/)
+    });
+    it('publishes reader media metadata and meaningful transport handlers', async () => {
+        const originalMetadata = globalThis.MediaMetadata;
+        const originalSession = navigator.mediaSession;
+        const handlers = {};
+        const session = {
+            metadata: null,
+            playbackState: 'none',
+            setActionHandler: vi.fn((action, handler) => { handlers[action] = handler; }),
+            setPositionState: vi.fn(),
+        };
+        const originalDuration = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration');
+        Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 3 });
+        globalThis.MediaMetadata = class {
+            constructor(value) { Object.assign(this, value); }
+        };
+        Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: session });
+        try {
+            const view = render(<Reader />);
+            const { container } = view;
+            fireEvent.click(await screen.findByRole('button', { name: /Seed book/ }));
+            await findPageText(container, /Server page 1 text/);
+
+            expect(session.metadata?.title).toBe('Seed book');
+            expect(session.playbackState).toBe('paused');
+            expect(session.setPositionState).toHaveBeenCalled();
+            for (const action of ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) {
+                expect(typeof handlers[action]).toBe('function');
+            }
+
+            await act(async () => { await handlers.play(); });
+            expect(container.querySelector('audio').paused).toBe(false);
+            act(() => handlers.pause());
+            expect(container.querySelector('audio').paused).toBe(true);
+            act(() => handlers.stop());
+            expect(container.querySelector('audio').paused).toBe(true);
+            act(() => handlers.nexttrack());
+            act(() => handlers.seekto({ seekTime: 1 }));
+            expect(container.querySelector('audio').currentTime).toBe(1);
+            view.unmount();
+            expect(session.metadata).toBeNull();
+            expect(handlers.play).toBeNull();
+        } finally {
+            if (originalMetadata === undefined) delete globalThis.MediaMetadata;
+            else globalThis.MediaMetadata = originalMetadata;
+            if (originalDuration) Object.defineProperty(HTMLMediaElement.prototype, 'duration', originalDuration);
+            else delete HTMLMediaElement.prototype.duration;
+            if (originalSession === undefined) delete navigator.mediaSession;
+            else Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: originalSession });
+        }
     });
 });

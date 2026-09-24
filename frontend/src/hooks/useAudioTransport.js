@@ -82,6 +82,15 @@ export function useAudioTransport(audioRef, timelineRef = null) {
             return false;
         }
     }, [audioRef]);
+    const stop = useCallback(() => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        audio.pause();
+        audio.currentTime = 0;
+        setCurrentTime(0);
+        setIsPlaying(false);
+        audio.dispatchEvent(new Event('timeupdate'));
+    }, [audioRef]);
 
     const seekTo = useCallback(
         (seconds) => {
@@ -147,6 +156,7 @@ export function useAudioTransport(audioRef, timelineRef = null) {
         seekTo,
         setRate,
         skipBy,
+        stop,
         toggle,
     };
 }
