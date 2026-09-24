@@ -99,6 +99,26 @@ public sealed class DesktopPolicyTests
             SingleInstance.ReadPayloadAsync(oversized, CancellationToken.None));
     }
 
+
+    [Fact]
+    public async Task Ui_queue_drops_superseded_generation()
+    {
+        var queue = new BookVoice.App.UiOperationQueue();
+        var first = queue.BeginLatest();
+        var second = queue.BeginLatest();
+        var ran = new List<int>();
+        await queue.RunLatestAsync(first, _ =>
+        {
+            ran.Add(1);
+            return Task.CompletedTask;
+        });
+        await queue.RunLatestAsync(second, _ =>
+        {
+            ran.Add(2);
+            return Task.CompletedTask;
+        });
+        Assert.Equal(new[] { 2 }, ran);
+    }
     private static string CurrentSid() =>
         System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
 

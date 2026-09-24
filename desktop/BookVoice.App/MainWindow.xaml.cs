@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private WindowBounds? _lastNormalBounds;
     private bool _isClosing;
     private Task? _closeTask;
+    private readonly UiOperationQueue _uiOperations = new();
 
     public MainWindow()
     {
@@ -307,16 +308,50 @@ public sealed partial class MainWindow : Window
 
     private void OnReady(ServerStateInfo state)
     {
-        // Marshal to UI thread so all XAML access is single-threaded.
-        _ = DispatcherQueue.TryEnqueue(async () => await OnReadyAsync(state));
+        QueueUiOperation("backend readiness", token => OnReadyAsync(state, token));
     }
 
-    private async Task OnReadyAsync(ServerStateInfo state)
+    private void QueueUiOperation(string name, Func<CancellationToken, Task> operation)
+    {
+        if (!DispatcherQueue.TryEnqueue(() =>
+            _ = ObserveUiOperationAsync(name, _uiOperations.RunAsync(operation))))
+        {
+            ShellLog.Write($"UI operation queue rejected {name}");
+        }
+    }
+
+    private void QueueLatestUiOperation(string name, Func<CancellationToken, Task> operation)
+    {
+        var generation = _uiOperations.BeginLatest();
+        if (!DispatcherQueue.TryEnqueue(() =>
+            _ = ObserveUiOperationAsync(name, _uiOperations.RunLatestAsync(generation, operation))))
+        {
+            ShellLog.Write($"UI operation queue rejected {name}");
+        }
+    }
+
+    private async Task ObserveUiOperationAsync(string name, Task operation)
+    {
+        try
+        {
+            await operation;
+        }
+        catch (OperationCanceledException) when (_uiOperations.Token.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            ShellLog.Write($"UI operation failed ({name}):{Environment.NewLine}{ex}");
+        }
+    }
+
+    private async Task OnReadyAsync(ServerStateInfo state, CancellationToken cancellationToken)
     {
         if (_isClosing)
         {
             return;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         _lastReady = state;
         _restartPending = false;
         var baseUrl = $"http://127.0.0.1:{state.Port}/";
@@ -329,6 +364,7 @@ public sealed partial class MainWindow : Window
             try
             {
                 var id = await BookImporter.ImportAsync(baseUrl, pending);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (_isClosing)
                 {
                     return;
@@ -342,6 +378,7 @@ public sealed partial class MainWindow : Window
                     return;
                 }
                 await ShowDialogAsync("Could not open the prepared book", ex.Message);
+                cancellationToken.ThrowIfCancellationRequested();
             }
         }
 
@@ -349,6 +386,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         if (state.Book is { } serverBook && url == baseUrl)
         {
             url += $"?book={serverBook}";
@@ -357,8 +395,9 @@ public sealed partial class MainWindow : Window
         try
         {
             await ShowContentAsync(url);
+            cancellationToken.ThrowIfCancellationRequested();
         }
-        catch (Exception) when (_isClosing)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             ShellLog.Write("content initialization cancelled during shutdown");
         }
@@ -544,8 +583,6 @@ public sealed partial class MainWindow : Window
         {
             return "Something went wrong while starting BookVoice.";
         }
-        // Truncate exception stack traces to the first line so the user
-        // sees only what is actionable; full detail is in the log tail.
         var firstLine = message.Split('\n', 2)[0].Trim();
         if (firstLine.Length > 240)
         {
@@ -598,33 +635,49 @@ public sealed partial class MainWindow : Window
     /// <summary>Another shell redirected an activation: raise the window and import its book.</summary>
     public void OnSecondInstanceSignal(string? bookPath)
     {
-        DispatcherQueue.TryEnqueue(async () =>
+        QueueLatestUiOperation(
+            "single-instance activation",
+            token => OnSecondInstanceSignalAsync(bookPath, token));
+    }
+
+    private async Task OnSecondInstanceSignalAsync(string? bookPath, CancellationToken cancellationToken)
+    {
+        if (_isClosing)
         {
-            RaiseWindow();
-            ShellLog.Write(string.IsNullOrWhiteSpace(bookPath)
-                ? "single-instance activation received"
-                : $"single-instance activation received book={bookPath}");
-            if (string.IsNullOrWhiteSpace(bookPath))
+            return;
+        }
+        RaiseWindow();
+        ShellLog.Write(string.IsNullOrWhiteSpace(bookPath)
+            ? "single-instance activation received"
+            : $"single-instance activation received book={bookPath}");
+        if (string.IsNullOrWhiteSpace(bookPath))
+        {
+            return;
+        }
+        if (_contentShown && _lastReady?.Port is int port)
+        {
+            try
             {
-                return;
-            }
-            if (_contentShown && _lastReady?.Port is int port)
-            {
-                try
+                var id = await BookImporter.ImportAsync($"http://127.0.0.1:{port}", bookPath);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_isClosing)
                 {
-                    var id = await BookImporter.ImportAsync($"http://127.0.0.1:{port}", bookPath);
-                    Web.Source = new Uri($"http://127.0.0.1:{port}/?book={id}");
+                    return;
                 }
-                catch (Exception ex)
-                {
-                    await ShowDialogAsync("Could not open the prepared book", ex.Message);
-                }
+                Web.Source = new Uri($"http://127.0.0.1:{port}/?book={id}");
             }
-            else
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                _pendingBookPath = bookPath;
             }
-        });
+            catch (Exception ex)
+            {
+                await ShowDialogAsync("Could not open the prepared book", ex.Message);
+            }
+        }
+        else
+        {
+            _pendingBookPath = bookPath;
+        }
     }
 
     private void RaiseWindow()
@@ -690,6 +743,7 @@ public sealed partial class MainWindow : Window
 
     private async Task CloseAsync()
     {
+        _uiOperations.Cancel();
         SavePlacement();
         AppWindow?.Hide();
         var host = _host;
@@ -712,6 +766,7 @@ public sealed partial class MainWindow : Window
     private void OnClosed()
     {
         _isClosing = true;
+        _uiOperations.Cancel();
         if (_closeTask is not null)
         {
             return;
