@@ -1,5 +1,7 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
@@ -34,7 +36,7 @@ internal sealed class SingleInstance : IDisposable
         var userSid = current.User?.Value
             ?? throw new InvalidOperationException("The current Windows user SID is unavailable.");
         var (mutexName, pipeName) = GetIdentityNames(userSid);
-        var mutex = new Mutex(initiallyOwned: false, mutexName, out _);
+        var mutex = CreateProtectedMutex(mutexName, userSid);
         var isPrimary = false;
         try
         {
@@ -51,14 +53,28 @@ internal sealed class SingleInstance : IDisposable
 
     internal static (string MutexName, string PipeName) GetIdentityNames(string userSid)
     {
-        // Local\ limits the mutex to the current terminal session. Including
-        // the SID prevents separate users in that session from contending for
-        // the same shell even when their session namespaces overlap.
+        // Global\ shares the election across terminal sessions; the SID keeps
+        // identities separate. The pipe remains CurrentUserOnly.
         return (
-            $@"Local\BookVoice.DesktopShell.Primary.{userSid}",
+            $@"Global\BookVoice.DesktopShell.Primary.{userSid}",
             $"BookVoice.Activation.{userSid}.v2");
     }
 
+
+    private static Mutex CreateProtectedMutex(string name, string userSid)
+    {
+        var security = new MutexSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new MutexAccessRule(
+            new SecurityIdentifier(userSid),
+            MutexRights.FullControl,
+            AccessControlType.Allow));
+        security.AddAccessRule(new MutexAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            MutexRights.FullControl,
+            AccessControlType.Allow));
+        return MutexAcl.Create(false, name, out _, security);
+    }
     public bool IsPrimary => _primaryMutex is not null;
 
     /// <summary>

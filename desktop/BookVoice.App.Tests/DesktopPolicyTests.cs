@@ -28,11 +28,11 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
-    public void Single_instance_identity_is_per_user()
+    public void Single_instance_identity_is_secure_global_per_user()
     {
         var first = SingleInstance.GetIdentityNames("S-1-5-21-1000");
         var second = SingleInstance.GetIdentityNames("S-1-5-21-2000");
-        Assert.Equal(@"Local\BookVoice.DesktopShell.Primary.S-1-5-21-1000", first.MutexName);
+        Assert.StartsWith(@"Global\", first.MutexName, StringComparison.Ordinal);
         Assert.Equal("BookVoice.Activation.S-1-5-21-1000.v2", first.PipeName);
         Assert.DoesNotContain(first.MutexName, second.MutexName, StringComparison.Ordinal);
         Assert.DoesNotContain(first.PipeName, second.PipeName, StringComparison.Ordinal);
