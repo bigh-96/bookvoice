@@ -391,9 +391,33 @@ internal sealed class BackendHost : IDisposable
         finally
         {
             process.Dispose();
+            KillRuntimePythonChildren();
         }
     }
 
+
+    private void KillRuntimePythonChildren()
+    {
+        var runtimeRoot = Path.GetFullPath(Path.Combine(_appDir, "runtime", "worker")) + Path.DirectorySeparatorChar;
+        foreach (var candidate in Process.GetProcessesByName("python"))
+        {
+            try
+            {
+                var path = Path.GetFullPath(candidate.MainModule?.FileName ?? "");
+                if (path.StartsWith(runtimeRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    candidate.Kill(entireProcessTree: true);
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+            {
+            }
+            finally
+            {
+                candidate.Dispose();
+            }
+        }
+    }
     private static bool TrySendControlEvent(Process process)
     {
         // GenerateConsoleCtrlEvent targets every process in group 0. Use a
