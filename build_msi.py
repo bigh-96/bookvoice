@@ -103,16 +103,16 @@ def collect_files():
 
 
 def component_id(rel: str, idx: int) -> str:
-    digest = hashlib.sha1(f"{rel}:{idx}".encode("utf-8")).hexdigest()[:16]
+    digest = hashlib.sha1(f"{rel}:{idx}".encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
     return f"cmp_{digest}"
 
 
 def file_id(rel: str) -> str:
-    return f"file_{hashlib.sha1(rel.encode('utf-8')).hexdigest()[:16]}"
+    return f"file_{hashlib.sha1(rel.encode('utf-8'), usedforsecurity=False).hexdigest()[:16]}"
 
 
 def dir_id(rel_dir: str) -> str:
-    return f"dir_{hashlib.sha1(rel_dir.encode('utf-8')).hexdigest()[:12]}"
+    return f"dir_{hashlib.sha1(rel_dir.encode('utf-8'), usedforsecurity=False).hexdigest()[:12]}"
 
 
 def build_wxs(files, product: MsiProduct):

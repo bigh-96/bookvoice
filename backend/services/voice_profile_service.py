@@ -40,7 +40,7 @@ def _safe_name(name: str) -> tuple[str, str]:
     candidate = validate_voice_id(base)
     target = voices_dir() / f"{candidate}.wav"
     if target.is_file():
-        digest = hashlib.sha1(display.encode("utf-8")).hexdigest()[:8]
+        digest = hashlib.sha1(display.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
         candidate = validate_voice_id(f"{base}-{digest}")
     return candidate, display
 
