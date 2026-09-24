@@ -39,7 +39,6 @@ public sealed partial class MainWindow : Window
     // of the (0, 0, MinWidth, MinHeight) placeholder (audit C-8).
     private WindowBounds? _lastNormalBounds;
     private bool _isClosing;
-    private bool _closeRequested;
     private Task? _closeTask;
 
     public MainWindow()
@@ -691,7 +690,6 @@ public sealed partial class MainWindow : Window
 
     private async Task CloseAsync()
     {
-        _closeRequested = true;
         SavePlacement();
         AppWindow?.Hide();
         var host = _host;
@@ -718,7 +716,6 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        _closeRequested = true;
         SavePlacement();
         var host = _host;
         _host = null;
