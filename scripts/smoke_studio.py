@@ -183,6 +183,7 @@ def _check(name: str, ok: bool, detail: str = "") -> None:
 
 
 def main() -> int:
+    global PASS, FAIL
     parser = argparse.ArgumentParser(description="Run packaged Voice Studio end-to-end smoke")
     parser.add_argument("--app-dir", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
