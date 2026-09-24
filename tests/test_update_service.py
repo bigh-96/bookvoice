@@ -19,7 +19,7 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from services import update_service  # noqa: E402
+from services import update_service
 
 
 class VersionComparisonTests(unittest.TestCase):
@@ -163,12 +163,42 @@ class ManifestTrustTests(unittest.TestCase):
 
 
 class HandoffTests(unittest.TestCase):
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         patcher = patch.dict(os.environ, {"DATA_DIR": self.temp.name})
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def test_failed_download_removes_its_partial_file(self):
+        payload = b"ok"
+        manifest = {
+            "schemaVersion": 1,
+            "repository": update_service.REPOSITORY,
+            "version": "2.7.0",
+            "tag": "v2.7.0",
+            "assets": {update_service.LAUNCHER_ASSET: {
+                "size": len(payload),
+                "sha256": __import__("hashlib").sha256(payload).hexdigest(),
+            }},
+        }
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _size):
+                raise OSError("connection lost")
+
+        with patch.object(update_service, "_fetch_manifest", return_value=manifest), patch.object(
+            update_service.urllib.request, "urlopen", return_value=Response()
+        ), self.assertRaises(OSError):
+            update_service.download_installer("2.7.0")
+        self.assertEqual(list((Path(self.temp.name) / "updates").rglob("*.part")), [])
 
     def test_install_refuses_before_the_installer_has_been_staged(self):
         with patch.object(update_service, "supported", return_value=True), patch.object(
