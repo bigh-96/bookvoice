@@ -135,6 +135,7 @@ function Stop-BookVoiceServerTree {
             $stopped += $procId
         } catch {
             # Process may already be gone or access denied; continue best-effort.
+            Write-Verbose "Could not stop BookVoice process $procId`: $($_.Exception.Message)"
         }
     }
     return $stopped
