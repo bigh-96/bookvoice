@@ -17,6 +17,7 @@ MAX_EPUB_EXPANDED_BYTES = 64 * 1024 * 1024
 MAX_EPUB_COMPRESSION_RATIO = 200
 
 _SENTENCE_BOUNDARY = re.compile(r"[.!?…]+(?:[\"'”’)\]]*)?\s+")
+_XML_ENTITY_DECLARATION = re.compile(rb"<!ENTITY\b|<!DOCTYPE\b", re.IGNORECASE)
 
 def _validate_epub_archive(bundle: zipfile.ZipFile) -> None:
     infos = [info for info in bundle.infolist() if not info.is_dir()]
@@ -175,8 +176,12 @@ def _decode_text(payload: bytes) -> str:
             "The text file uses an encoding this app cannot read."
         ) from exc
 
-
 def _parse_xml(payload: bytes) -> ElementTree.Element:
+    # Expat 2.5.0 in the bundled worker does not resolve external entities,
+    # but reject declarations explicitly so the contract does not depend on a
+    # parser version and entity expansion can never reach ElementTree.
+    if _XML_ENTITY_DECLARATION.search(payload):
+        raise ValueError("The book's XML contains entity declarations.")
     try:
         return ElementTree.fromstring(payload)
     except ElementTree.ParseError as exc:
