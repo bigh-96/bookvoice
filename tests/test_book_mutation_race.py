@@ -3,7 +3,6 @@ from __future__ import annotations
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
 
 import sys
 from pathlib import Path
