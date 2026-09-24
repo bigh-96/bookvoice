@@ -38,6 +38,22 @@ public sealed class DesktopPolicyTests
         Assert.DoesNotContain(first.PipeName, second.PipeName, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Abandoned_primary_mutex_is_acquired()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var sid = identity.User!.Value;
+        var name = SingleInstance.GetIdentityNames(sid).MutexName;
+        var abandoned = new Mutex(false, name);
+        var owner = new Thread(() => abandoned.WaitOne());
+        owner.Start();
+        await Task.Run(() => owner.Join());
+        abandoned.Dispose();
+
+        using var recovered = SingleInstance.Acquire();
+        Assert.True(recovered.IsPrimary);
+    }
+
 
     [Theory]
     [InlineData("BookVoice.PreparedBook", true)]

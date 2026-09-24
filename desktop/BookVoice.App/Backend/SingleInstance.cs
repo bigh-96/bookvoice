@@ -35,7 +35,17 @@ internal sealed class SingleInstance : IDisposable
             ?? throw new InvalidOperationException("The current Windows user SID is unavailable.");
         var (mutexName, pipeName) = GetIdentityNames(userSid);
         var mutex = new Mutex(initiallyOwned: false, mutexName, out _);
-        var isPrimary = mutex.WaitOne(TimeSpan.Zero);
+        var isPrimary = false;
+        try
+        {
+            isPrimary = mutex.WaitOne(TimeSpan.Zero);
+        }
+        catch (AbandonedMutexException)
+        {
+            // Windows grants ownership to the waiter that observes abandonment.
+            ShellLog.Write("single-instance election recovered an abandoned primary mutex");
+            isPrimary = true;
+        }
         return new SingleInstance(isPrimary ? mutex : null, pipeName);
     }
 
