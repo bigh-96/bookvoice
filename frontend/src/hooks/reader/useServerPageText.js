@@ -58,23 +58,23 @@ export function useServerPageText({ totalPages } = {}) {
             for (let offset = 0; offset < total; offset += 1) {
                 pages.push(((first - 1 + offset) % total) + 1);
             }
-            let found = null;
-            await mapWithConcurrency(pages, 3, async (page) => {
-                if (found != null) return;
-                let text = cacheRef.current.get(`${bookId}:${page}`);
-                if (text == null) {
-                    try {
-                        text = await fetchPage(bookId, page);
-                    } catch {
-                        /* unreadable pages simply never match */
-                        return;
+            for (let offset = 0; offset < pages.length; offset += 3) {
+                const batch = pages.slice(offset, offset + 3);
+                const matches = await mapWithConcurrency(batch, 3, async (page) => {
+                    let text = cacheRef.current.get(`${bookId}:${page}`);
+                    if (text == null) {
+                        try {
+                            text = await fetchPage(bookId, page);
+                        } catch {
+                            return false;
+                        }
                     }
-                }
-                if (text.toLocaleLowerCase().includes(needle) && found == null) {
-                    found = page;
-                }
-            });
-            return found;
+                    return text.toLocaleLowerCase().includes(needle);
+                });
+                const matchIndex = matches.indexOf(true);
+                if (matchIndex !== -1) return pages[offset + matchIndex];
+            }
+            return null;
         },
         [fetchPage, totalPages]
     );

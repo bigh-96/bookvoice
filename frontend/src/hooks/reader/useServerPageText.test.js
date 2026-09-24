@@ -53,6 +53,30 @@ describe('useServerPageText', () => {
         await expect(result.current.findText('b1', 'treasure', 9)).resolves.toBe(7);
     });
 
+    it('returns an earlier slow match instead of a later fast match', async () => {
+        let resolveFirstPage;
+        const firstPage = new Promise((resolve) => {
+            resolveFirstPage = resolve;
+        });
+        getBookPage.mockImplementation(async (_bookId, page) => {
+            if (page === 1) {
+                await firstPage;
+                return { page, text: 'needle on first page' };
+            }
+            return {
+                page,
+                text: page === 2 ? 'needle on later page' : `filler ${page}`,
+            };
+        });
+        const { result } = renderHook(() => useServerPageText({ totalPages: 4 }));
+
+        const search = result.current.findText('b1', 'needle', 1);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        resolveFirstPage();
+
+        await expect(search).resolves.toBe(1);
+    });
+
     it('skips unreadable pages instead of failing the scan', async () => {
         getBookPage.mockImplementation(async (bookId, page) => (
             page === 4 ? Promise.reject(new Error('boom')) : { page, text: `findme ${page}` }
