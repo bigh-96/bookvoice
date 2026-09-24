@@ -102,11 +102,8 @@ public partial class App : Application
         }
     }
 
-    private static string? GetBookFromCommandLine(string[] argv)
-    {
-        return argv.FirstOrDefault(arg => arg.EndsWith(".bookvoice", StringComparison.OrdinalIgnoreCase)
-            && File.Exists(arg));
-    }
+    private static string? GetBookFromCommandLine(string[] argv) =>
+        ActivationPayload.FindBookPath(argv);
 
     /// <summary>Pick the launcher flags worth forwarding to serve_bookvoice.py.</summary>
     private static List<string> ExtractForwardableArgs(string[] argv)

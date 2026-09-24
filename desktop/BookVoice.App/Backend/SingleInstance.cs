@@ -1,7 +1,6 @@
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
@@ -60,6 +59,7 @@ internal sealed class SingleInstance : IDisposable
             $@"Global\BookVoice.DesktopShell.Primary.{userSid}",
             $"BookVoice.Activation.{userSid}.v2");
     }
+
 
 
     private static Mutex CreateProtectedMutex(string name, string userSid)
@@ -220,6 +220,7 @@ internal sealed class SingleInstance : IDisposable
         _primaryMutex?.ReleaseMutex();
         _primaryMutex?.Dispose();
         _shutdown.Dispose();
+
     }
 
 

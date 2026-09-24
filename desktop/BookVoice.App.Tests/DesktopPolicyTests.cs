@@ -4,14 +4,13 @@ using Xunit;
 public sealed class DesktopPolicyTests
 {
     [Fact]
-    public void Activation_payload_finds_quoted_book_path()
+    public void Production_argv_predicate_finds_book_path_with_spaces()
     {
         var path = Path.Combine(Path.GetTempPath(), $"bookvoice-{Guid.NewGuid():N}.bookvoice");
         File.WriteAllText(path, "fixture");
         try
         {
-            var commandLine = $"--port 8756 \"{path}\"";
-            Assert.Equal(path, ActivationPayload.FindBookPath(commandLine));
+            Assert.Equal(path, ActivationPayload.FindBookPath(new[] { "--port", "8756", path }));
         }
         finally
         {
