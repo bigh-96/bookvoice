@@ -196,25 +196,14 @@ modal deploy deploy/modal_app.py
 
 ### How the billing works
 
-Two functions, and only one of them is expensive:
+The web function owns both the API and generation. It runs the same local
+`generation_gateway` used by the desktop app, so a narration, repair, or
+conversion stays in the web container and there is no remote-executor handoff.
+The container is a GPU container and scales down after the configured idle
+window; browser/API traffic and generation therefore share its lifetime.
 
-- **`web`** — no GPU. Serves the UI and API, holds Studio job state, reads and
-  writes the Volume. This is where your browsing session lives: reading, typing
-  a script, adjusting settings, listening to finished audio. Cheap to keep warm.
-- **`generate`** — GPU. Exists only for the duration of one narration, repair or
-  conversion, then exits.
-
-That split is the point. If the GPU were attached to the web app, you would pay
-for the whole session — every minute spent reading or typing with the tab open.
-Instead you pay for the seconds a job actually runs, plus its cold start.
-
-The wiring is `services/remote_execution.py`: the web container registers an
-executor, and `services/generation_gateway.py` sends jobs to it instead of
-running them in-process. With no executor registered — the desktop app — the
-same calls run locally exactly as before.
-
-`BOOKVOICE_MODAL_GPU_IDLE` (default 60s) controls how long a GPU worker stays
-warm for a follow-up job. Raising it trades money for fewer cold starts.
+`BOOKVOICE_MODAL_GPU_IDLE` (default 60s) controls how long the GPU container
+stays warm for a follow-up job. Raising it trades money for fewer cold starts.
 
 ### Why it is shaped this way
 

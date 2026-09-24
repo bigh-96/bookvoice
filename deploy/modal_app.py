@@ -26,7 +26,6 @@ from pathlib import Path
 
 import modal
 
-
 APP_NAME = "bookvoice"
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -111,10 +110,8 @@ def fetch_models():
     Run this once before the first deploy. Weights live in a Volume rather than
     the image so a code change does not rebuild three gigabytes.
     """
-    import torch
     from huggingface_hub import hf_hub_download
-    from safetensors.torch import load_file, save_file
-    from transformers import AutoProcessor, AutoModelForCTC
+    from transformers import AutoModelForCTC, AutoProcessor
 
     target = Path(MODEL_PATH) / "en"
     target.mkdir(parents=True, exist_ok=True)
@@ -165,91 +162,24 @@ def _start_volume_committer(interval_seconds: int = 30) -> None:
 
 
 @app.function(
+    # Generation runs in this same container through the local gateway.
     gpu=GPU_KIND,
     volumes={DATA_PATH: DATA_VOLUME, MODEL_PATH: MODEL_VOLUME},
     scaledown_window=GPU_SCALEDOWN_SECONDS,
     timeout=60 * 60,
     max_containers=1,
 )
-def generate(kind: str, payload: dict) -> dict:
-    """Run one generation job on a GPU, then exit.
-
-    This is where the GPU billing lives. The container exists for the duration
-    of a single narration, repair or conversion — not for the duration of
-    someone's browsing session — so idle reading and typing cost nothing.
-    """
-    sys.path.insert(0, APP_PATH)
-    os.chdir(APP_PATH)
-    # Pick up staged inputs the web container just wrote.
-    DATA_VOLUME.reload()
-
-    from services import generation_gateway
-
-    result = generation_gateway.run_remote_job(kind, payload)
-    # Publish the rendered audio before the web container looks for it.
-    DATA_VOLUME.commit()
-    return result
-
-
-def _remote_executor(kind, payload, *, cancel_check=None, progress=None):
-    """Run a job on the GPU function and wait, honouring cancellation.
-
-    Progress is coarse for remote jobs: the worker is a separate process, so
-    per-window callbacks do not cross the boundary. The Studio job still
-    reports queued/running/complete.
-    """
-    call = generate.spawn(kind, payload)
-    while True:
-        try:
-            result = call.get(timeout=5)
-        except TimeoutError:
-            if cancel_check is not None and cancel_check():
-                # Stop paying for work whose result is already discarded.
-                # Audit finding D-31: Modal's call.cancel() is best-effort
-                # — a worker mid-inference cannot be aborted, so the
-                # call continues to consume GPU until natural completion.
-                # The web container will then time out waiting and
-                # discard the result, which is acceptable for the
-                # short-running Studio jobs the hosted deployment runs.
-                call.cancel()
-                raise RuntimeError(f"{kind} was cancelled.")
-            continue
-        if progress is not None:
-            try:
-                progress(1.0)
-            except Exception:  # noqa: BLE001 - progress is advisory
-                pass
-        # See the files the worker wrote.
-        DATA_VOLUME.reload()
-        return result
-
-
-@app.function(
-    # No GPU: this container serves the UI and the API, holds Studio job state,
-    # and reads and writes the Volume. Generation is handed to `generate`.
-    volumes={DATA_PATH: DATA_VOLUME, MODEL_PATH: MODEL_VOLUME},
-    secrets=[modal.Secret.from_name("bookvoice-access")],
-    scaledown_window=SCALEDOWN_WINDOW_SECONDS,
-    # Studio jobs run in an in-process thread pool and wait on the GPU worker.
-    timeout=60 * 60,
-    # One container only: the voice library and Studio projects are a single
-    # shared tree on the Volume, and concurrent writers to the same files are
-    # last-write-wins.
-    max_containers=1,
-)
 @modal.concurrent(max_inputs=8)
 @modal.asgi_app()
 def web():
-    """Serve the BookVoice FastAPI app, UI included."""
+    """Serve the BookVoice FastAPI app, UI, and local generation gateway."""
     sys.path.insert(0, APP_PATH)
     os.chdir(APP_PATH)
     for child in ("sessions", "voices", "studio"):
         (Path(DATA_PATH) / child).mkdir(parents=True, exist_ok=True)
 
     from main import app as fastapi_app
-    from services import remote_execution
 
-    remote_execution.set_executor(_remote_executor)
     _start_volume_committer()
     return fastapi_app
 
