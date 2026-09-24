@@ -453,6 +453,32 @@ class BookLibraryTests(unittest.TestCase):
         self.assertEqual(imported["id"], book["id"])
         self.assertFalse(worker.is_alive())
 
+    def test_import_blocks_preparation_started_after_worker_join(self):
+        book = library.import_pdf(b"%PDF fixture", "A Book.pdf")
+        library.save_page(book["id"], 1, "Page one", 1)
+        profile = library.profile_id(None, "en")
+        audio = library.book_dir(book["id"]) / "audio" / profile / "page-1.wav"
+        audio.parent.mkdir(parents=True)
+        audio.write_bytes(valid_wav_bytes())
+        library.mark_page_audio(book["id"], profile, 1, audio, [], 1.0, None, "en")
+        archive = library.create_archive(book["id"], profile)
+        attempts = []
+
+        real_stop = library._stop_book_jobs
+
+        def stop_then_try_start(book_id, timeout=10.0):
+            try:
+                library.start_preparation(book_id, None, "en")
+            except ValueError as exc:
+                attempts.append(str(exc))
+            return real_stop(book_id, timeout=timeout)
+
+        with patch.object(library, "_stop_book_jobs", side_effect=stop_then_try_start):
+            imported = library.import_bookvoice_path(Path(archive["path"]), "copy.bookvoice")
+        self.assertEqual(imported["id"], book["id"])
+        self.assertTrue(attempts)
+        self.assertIn("being replaced", attempts[0])
+
 
     def test_book_summary_identifies_the_active_prepared_profile(self):
         book = library.import_pdf(b"%PDF fixture", "A Book.pdf")

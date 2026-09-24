@@ -59,6 +59,20 @@ _lock = threading.RLock()
 _jobs: dict[str, dict] = {}
 _archives: dict[str, dict] = {}
 
+_books_replacing: set[str] = set()
+
+
+def _begin_book_mutation(book_id: str) -> None:
+    with _lock:
+        if book_id in _books_replacing:
+            raise ValueError("Book is being replaced or deleted; try again shortly.")
+        _books_replacing.add(book_id)
+
+
+def _end_book_mutation(book_id: str) -> None:
+    with _lock:
+        _books_replacing.discard(book_id)
+
 
 def _prune_runtime_records() -> None:
     cutoff = time.time() - RUNTIME_RECORD_TTL_SECONDS
@@ -522,31 +536,28 @@ def get_book(book_id: str) -> dict:
         _write_json(_manifest_path(book_id), manifest)
     return manifest
 
-
 def delete_book(book_id: str) -> None:
-    _stop_book_jobs(book_id)
-    target = book_dir(book_id)
-    # Drop the cached summary up-front so a concurrent list_books does not
-    # resurrect a deleted book into the UI.
-    _summary_cache.pop(book_id, None)
-    # Workers release their file handles once their joins above complete,
-    # but on Windows the OS can still hold the handles for a beat. Retry
-    # the rmtree a few times before giving up so a transient share
-    # collision does not leave an orphan book directory behind.
-    last_exc: OSError | None = None
-    for attempt in range(5):
-        if not target.exists():
-            return
-        try:
-            with _lock:
-                if target.exists():
-                    shutil.rmtree(target)
-            return
-        except OSError as exc:
-            last_exc = exc
-            time.sleep(0.2 * (attempt + 1))
-    if last_exc is not None:
-        raise last_exc
+    _begin_book_mutation(book_id)
+    try:
+        _stop_book_jobs(book_id)
+        target = book_dir(book_id)
+        _summary_cache.pop(book_id, None)
+        last_exc: OSError | None = None
+        for attempt in range(5):
+            if not target.exists():
+                return
+            try:
+                with _lock:
+                    if target.exists():
+                        shutil.rmtree(target)
+                return
+            except OSError as exc:
+                last_exc = exc
+                time.sleep(0.2 * (attempt + 1))
+        if last_exc is not None:
+            raise last_exc
+    finally:
+        _end_book_mutation(book_id)
 
 
 def _stop_book_jobs(book_id: str, timeout: float = 10.0) -> None:
@@ -1060,17 +1071,23 @@ def import_bookvoice_path(path: Path, filename: str) -> dict:
         existing_progress = None
         if (target / "manifest.json").exists():
             existing_progress = get_book(book_id).get("progress")
-        # Stop workers and swap the staged tree under a single lock so a
-        # concurrent preparation cannot recreate files between the two
-        _stop_book_jobs(book_id)
-        with _lock:
-            if existing_progress and int(existing_progress.get("updatedAt") or 0) > int((manifest.get("progress") or {}).get("updatedAt") or 0):
-                manifest["progress"] = existing_progress
-            _replace_book_from_staging(staging, target, manifest)
+        _begin_book_mutation(book_id)
+        try:
+            # Block new preparation while existing workers are stopped and the
+            # staged tree is swapped; the marker is cleared only after the swap.
+            _stop_book_jobs(book_id)
+            with _lock:
+                if existing_progress and int(existing_progress.get("updatedAt") or 0) > int((manifest.get("progress") or {}).get("updatedAt") or 0):
+                    manifest["progress"] = existing_progress
+                _replace_book_from_staging(staging, target, manifest)
+        finally:
+            _end_book_mutation(book_id)
     return _summary(manifest)
 
 
 def start_preparation(book_id: str, voice_id: str | None, language_id: str) -> dict:
+    if book_id in _books_replacing:
+        raise ValueError("Book is being replaced or deleted; try again shortly.")
     with _lock:
         return _start_preparation_locked(book_id, voice_id, language_id)
 
