@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using BookVoice.App.Backend;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -594,14 +593,16 @@ public sealed partial class MainWindow : Window
         ((Image)sender).Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Another shell launch signalled us: raise the window and hand over any open request.</summary>
-    public async void OnSecondInstanceSignal()
+    /// <summary>Another shell redirected an activation: raise the window and import its book.</summary>
+    public void OnSecondInstanceSignal(string? bookPath)
     {
         DispatcherQueue.TryEnqueue(async () =>
         {
             RaiseWindow();
-            var request = TryTakeInstanceRequest();
-            if (request == null)
+            ShellLog.Write(string.IsNullOrWhiteSpace(bookPath)
+                ? "single-instance activation received"
+                : $"single-instance activation received book={bookPath}");
+            if (string.IsNullOrWhiteSpace(bookPath))
             {
                 return;
             }
@@ -609,7 +610,7 @@ public sealed partial class MainWindow : Window
             {
                 try
                 {
-                    var id = await BookImporter.ImportAsync($"http://127.0.0.1:{port}", request);
+                    var id = await BookImporter.ImportAsync($"http://127.0.0.1:{port}", bookPath);
                     Web.Source = new Uri($"http://127.0.0.1:{port}/?book={id}");
                 }
                 catch (Exception ex)

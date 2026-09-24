@@ -1,8 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
 using BookVoice.App.Backend;
 using Microsoft.UI.Xaml;
 
@@ -73,11 +70,8 @@ public partial class App : Application
         var bookPath = GetBookFromCommandLine(argv);
         var forwardable = ExtractForwardableArgs(argv);
 
-        if (!SingleInstance.TryAcquire())
+        if (SingleInstance.TryForward(bookPath))
         {
-            // Another shell owns the backend: hand over the open request and exit.
-            PassToRunningInstance(bookPath);
-            SingleInstance.SignalExisting();
             Exit();
             return;
         }
@@ -85,7 +79,7 @@ public partial class App : Application
         try
         {
             Window = new MainWindow();
-            SingleInstance.Listen(() => Window?.OnSecondInstanceSignal());
+            SingleInstance.Listen(path => Window?.OnSecondInstanceSignal(path));
             Window.Start(bookPath, forwardable);
             Window.Activate();
         }
@@ -135,33 +129,6 @@ public partial class App : Application
         return forward;
     }
 
-    private static readonly int InstancePayloadMaxBytes = 4 * 1024 * 1024;
-
-    private static void PassToRunningInstance(string? bookPath)
-    {
-        var appDir = AppPaths.FindAppDir();
-        if (appDir == null)
-        {
-            return;
-        }
-        var runtimeDir = AppPaths.RuntimeDir(appDir);
-        try
-        {
-            Directory.CreateDirectory(runtimeDir);
-            var payload = JsonSerializer.Serialize(new { book = bookPath });
-            // Cap the request size so a corrupt or malicious instance
-            // handoff cannot force the running shell to allocate a 4 GB
-            // buffer trying to parse it.
-            if (Encoding.UTF8.GetByteCount(payload) > InstancePayloadMaxBytes)
-            {
-                return;
-            }
-            File.WriteAllText(AppPaths.InstanceRequestPath(runtimeDir), payload);
-        }
-        catch (IOException)
-        {
-        }
-    }
 
     /// <summary>
     /// Render the WebView2 shell on the CPU instead of the GPU.

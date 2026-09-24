@@ -161,6 +161,5 @@ internal static class AppPaths
     public static string ServerLogPath(string runtimeDir) => Path.Combine(runtimeDir, "bookvoice_server.log");
     public static string ServerStatePath(string runtimeDir) => Path.Combine(runtimeDir, "server-state.json");
     public static string WindowPlacementPath(string runtimeDir) => Path.Combine(runtimeDir, "window-placement.json");
-    public static string InstanceRequestPath(string runtimeDir) => Path.Combine(runtimeDir, "instance-request.json");
     public static string WebViewDataPath(string runtimeDir) => Path.Combine(runtimeDir, "webview2");
 }

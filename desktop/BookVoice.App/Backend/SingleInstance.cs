@@ -1,69 +1,99 @@
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+
 namespace BookVoice.App.Backend;
 
-// Audit finding M-35 / C-5: the hand-rolled Mutex/EventWaitHandle pair
-// below works, but the modern Microsoft.Windows.AppLifecycle.AppInstance
-// SDK handles single-instance plumbing AND command-line forwarding in
-// one call (RedirectActivationToAsync). Migrating to it is a runtime
-// change that requires a Windows host to validate; deferred until the
-// CI runner can host a WinUI test. Tracked as a follow-up.
-
-/// <summary>
-/// One desktop shell per machine: the shell owns the backend, so a second
-/// launch signals the running one (optionally handing it a .bookvoice to
-/// import) and exits, like a well-behaved single-window document app.
-/// </summary>
+/// <summary>Machine-wide named-pipe activation IPC for the unpackaged desktop shell.</summary>
 internal static class SingleInstance
 {
-    private const string MutexName = "Local\\BookVoice.DesktopShell";
-    public const string EventName = "Local\\BookVoice.ShowWindow";
-
-    private static Mutex? _mutex;
-
-    public static bool TryAcquire()
+    private const string PipeName = "BookVoice.DesktopShell.Activation.v1";
+    private const int MaxPayloadBytes = 4 * 1024 * 1024;
+    private static readonly JsonSerializerOptions SerializerOptions = new()
     {
-        var mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
-        if (createdNew)
-        {
-            _mutex = mutex;
-            return true;
-        }
-        mutex.Dispose();
-        return false;
-    }
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
 
-    public static void SignalExisting()
+    public static bool TryForward(string? bookPath)
     {
         try
         {
-            using var evt = new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
-            evt.Set();
+            using var pipe = new NamedPipeClientStream(
+                ".", PipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+            pipe.Connect(1500);
+            var payload = JsonSerializer.Serialize(new Payload(bookPath), SerializerOptions);
+            var bytes = Encoding.UTF8.GetBytes(payload);
+            if (bytes.Length > MaxPayloadBytes)
+            {
+                return false;
+            }
+            pipe.Write(bytes);
+            pipe.Flush();
+            return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
+        catch (TimeoutException)
         {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
-    /// <summary>Invoke <paramref name="callback"/> on the listener thread each time another instance signals.</summary>
-    public static void Listen(Action callback)
+    public static void Listen(Action<string?> callback)
     {
         var thread = new Thread(() =>
         {
             try
             {
-                using var evt = new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
-                while (evt.WaitOne())
+                while (true)
                 {
-                    callback();
+                    using var pipe = new NamedPipeServerStream(
+                        PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                    pipe.WaitForConnection();
+                    using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, leaveOpen: true);
+                    var payload = reader.ReadToEnd();
+                    callback(TryParse(payload));
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
             {
             }
         })
         {
             IsBackground = true,
-            Name = "BookVoiceInstanceListener",
+            Name = "BookVoiceActivationListener",
         };
         thread.Start();
     }
+
+    internal static string? TryParse(string payload)
+    {
+        if (Encoding.UTF8.GetByteCount(payload) > MaxPayloadBytes)
+        {
+            return null;
+        }
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            return document.RootElement.TryGetProperty("book", out var value)
+                && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record Payload(string? Book);
 }
