@@ -83,12 +83,17 @@ internal sealed class BackendHost : IDisposable
 
                 StatusChanged?.Invoke(
                     "Starting reading service", "Launching the local reading engine…", 45, false);
-                var ready = await WaitForReadyAsync(statePath, ct);
+                var outcome = await WaitForReadyOutcomeAsync(statePath, ct);
                 if (ct.IsCancellationRequested)
                 {
                     return;
                 }
-                if (ready == null)
+                if (outcome.Outcome == BackendOutcome.Fatal)
+                {
+                    Fail(outcome.Error ?? "The reading service could not start.");
+                    return;
+                }
+                if (outcome.Outcome == BackendOutcome.Restartable)
                 {
                     if (!Restart("the reading service failed to start"))
                     {
@@ -96,9 +101,8 @@ internal sealed class BackendHost : IDisposable
                     }
                     continue;
                 }
-
-                StatusChanged?.Invoke(
-                    "Loading reading engine", "Waiting for voices and media tools…", 72, false);
+                var ready = outcome.State!;
+                StatusChanged?.Invoke("Loading reading engine", "Waiting for voices and media tools…", 72, false);
                 BecameReady?.Invoke(ready);
 
                 var misses = 0;
@@ -142,8 +146,8 @@ internal sealed class BackendHost : IDisposable
         }
     }
 
-    /// <summary>Poll the launcher state file until ready or fatal; null means restartable startup death.</summary>
-    private async Task<ServerStateInfo?> WaitForReadyAsync(string statePath, CancellationToken ct)
+    /// <summary>Poll until ready; early exits remain restartable and never raise Failed.</summary>
+    private async Task<BackendStartOutcome> WaitForReadyOutcomeAsync(string statePath, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(600);
         var announcedPort = false;
@@ -153,27 +157,21 @@ internal sealed class BackendHost : IDisposable
             await Task.Delay(500, ct);
             if (_process == null || _process.HasExited)
             {
-                Fail("Backend exited early");
-                return null;
+                return new(BackendOutcome.Restartable, null, "Backend exited early");
             }
             var state = ServerStateInfo.TryRead(statePath);
             switch (state?.State)
             {
                 case "ready":
-                    return state;
+                    return new(BackendOutcome.Ready, state, null);
                 case "error":
-                    Fail(
-                        string.IsNullOrEmpty(state.Error)
-                            ? "The reading service could not start."
-                            : state.Error!);
-                    return null;
+                    return new(BackendOutcome.Fatal, null,
+                        string.IsNullOrEmpty(state.Error) ? "The reading service could not start." : state.Error);
                 default:
                     if (state?.Port is int port && !announcedPort)
                     {
                         announcedPort = true;
-                        StatusChanged?.Invoke(
-                            "Starting reading service",
-                            $"Launching locally on {state.Host}:{port}…", 58, false);
+                        StatusChanged?.Invoke("Starting reading service", $"Launching locally on {state.Host}:{port}…", 58, false);
                     }
                     if (!string.IsNullOrEmpty(state?.TunnelUrl) && !announcedTunnel)
                     {
@@ -183,9 +181,10 @@ internal sealed class BackendHost : IDisposable
                     break;
             }
         }
-        Fail("Backend did not become ready in time");
-        return null;
+        return new(BackendOutcome.Fatal, null, "Backend did not become ready in time");
     }
+
+    private sealed record BackendStartOutcome(BackendOutcome Outcome, ServerStateInfo? State, string? Error);
 
     private async Task<bool> HealthOkAsync(int port)
     {
@@ -211,7 +210,7 @@ internal sealed class BackendHost : IDisposable
     {
         // Cap-check before increment so the reported count matches what the
         // user actually saw and the final message is consistent with the log.
-        if (_restarts >= MaxRestarts)
+        if (!BackendOutcomePolicy.CanRestart(_restarts, MaxRestarts))
         {
             Fail($"Reading service kept failing; gave up after {MaxRestarts} restarts.");
             return false;
@@ -371,8 +370,7 @@ internal sealed class BackendHost : IDisposable
         {
             if (!process.HasExited)
             {
-                // serve_bookvoice.py handles SIGINT/SIGBREAK to stop its child, tunnel, and state;
-                // the --signal-backend helper delivers the event so the shell never receives it.
+                ShellLog.Write("backend graceful stop requested");
                 if (TrySendControlEvent(process))
                 {
                     ShellLog.Write("backend graceful stop completed");
@@ -386,16 +384,13 @@ internal sealed class BackendHost : IDisposable
                 process.WaitForExit(3000);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // The process may already be gone; nothing to recover.
+            ShellLog.Write($"backend stop failed: {ex.Message}");
         }
-        try
+        finally
         {
             process.Dispose();
-        }
-        catch (Exception)
-        {
         }
     }
 
