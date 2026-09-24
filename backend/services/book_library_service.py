@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import tempfile
@@ -11,7 +12,10 @@ import threading
 import time
 import uuid
 import zipfile
+import zlib
 from concurrent.futures import CancelledError
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from services.book_text_extraction import (
@@ -26,6 +30,9 @@ from services.path_utils import (
     validate_page_index,
     validate_voice_id,
 )
+
+_UINT32_MAX = 0xFFFF_FFFF
+_UINT16_MAX = 0xFFFF
 
 SCHEMA_VERSION = 1
 # On-disk source file per book kind. PDF manifests predate ``sourceKind`` and
@@ -273,6 +280,351 @@ def prepared_audio_metadata(
         "sha256": checksum,
         "duration": 0.0,
     }
+
+
+@dataclass(slots=True)
+class _StoredZipEntry:
+    name: str
+    size: int
+    crc: int
+    path: Path | None = None
+    data: bytes | None = None
+    name_bytes: bytes = b""
+    local_offset: int = 0
+    local_header_size: int = 0
+    zip64_sizes: bool = False
+    zip64_offset: bool = False
+    dos_time: int = 0
+    dos_date: int = 0
+
+
+@dataclass(slots=True, frozen=True)
+class PreparedPageAudioArchive:
+    filename: str
+    content_length: int
+    entries: tuple[_StoredZipEntry, ...]
+    central_size: int
+    central_offset: int
+
+
+class PreparedPageAudioIncomplete(FileNotFoundError):
+    """A requested range contains a page without authoritative prepared audio."""
+
+
+def _plan_stored_zip(
+    entries: list[_StoredZipEntry], *, dos_time: int, dos_date: int
+) -> tuple[list[_StoredZipEntry], int, int, bool]:
+    """Assign ZIP offsets and determine which classic fields require ZIP64."""
+    local_size = 0
+    central_size = 0
+    for entry in entries:
+        if (entry.path is None) == (entry.data is None):
+            raise ValueError("A stored ZIP entry needs exactly one data source.")
+        if entry.size < 0 or not 0 <= entry.crc <= _UINT32_MAX:
+            raise ValueError("A stored ZIP entry has invalid metadata.")
+        entry.name_bytes = entry.name.encode("utf-8")
+        entry.dos_time = dos_time
+        entry.dos_date = dos_date
+        entry.zip64_sizes = entry.size >= _UINT32_MAX
+        local_extra_size = 20 if entry.zip64_sizes else 0
+        entry.local_header_size = 30 + len(entry.name_bytes) + local_extra_size
+        entry.local_offset = local_size
+        entry.zip64_offset = entry.local_offset >= _UINT32_MAX
+        local_size += entry.local_header_size + entry.size
+
+        zip64_values = []
+        if entry.zip64_sizes:
+            zip64_values.extend((entry.size, entry.size))
+        if entry.zip64_offset:
+            zip64_values.append(entry.local_offset)
+        central_extra_size = 4 + (8 * len(zip64_values)) if zip64_values else 0
+        central_size += 46 + len(entry.name_bytes) + central_extra_size
+
+    needs_zip64 = (
+        len(entries) >= _UINT16_MAX
+        or central_size >= _UINT32_MAX
+        or local_size >= _UINT32_MAX
+    )
+    return entries, central_size, local_size, needs_zip64
+
+
+def _stored_zip_local_header(entry: _StoredZipEntry) -> bytes:
+    extra = (
+        struct.pack("<HHQQ", 1, 16, entry.size, entry.size)
+        if entry.zip64_sizes
+        else b""
+    )
+    size = _UINT32_MAX if entry.zip64_sizes else entry.size
+    header = struct.pack(
+        "<IHHHHHIIIHH",
+        0x04034B50,
+        45 if entry.zip64_sizes else 20,
+        0x0800,
+        0,
+        entry.dos_time,
+        entry.dos_date,
+        entry.crc,
+        size,
+        size,
+        len(entry.name_bytes),
+        len(extra),
+    )
+    return header + entry.name_bytes + extra
+
+
+def _stored_zip_central_record(entry: _StoredZipEntry) -> bytes:
+    zip64_values = []
+    if entry.zip64_sizes:
+        zip64_values.extend((entry.size, entry.size))
+    if entry.zip64_offset:
+        zip64_values.append(entry.local_offset)
+    extra = (
+        struct.pack("<HH", 1, 8 * len(zip64_values))
+        + struct.pack(f"<{len(zip64_values)}Q", *zip64_values)
+        if zip64_values
+        else b""
+    )
+    size = _UINT32_MAX if entry.zip64_sizes else entry.size
+    local_offset = _UINT32_MAX if entry.zip64_offset else entry.local_offset
+    header = struct.pack(
+        "<IHHHHHHIIIHHHHHII",
+        0x02014B50,
+        45 if extra else 20,
+        45 if extra else 20,
+        0x0800,
+        0,
+        entry.dos_time,
+        entry.dos_date,
+        entry.crc,
+        size,
+        size,
+        len(entry.name_bytes),
+        len(extra),
+        0,
+        0,
+        0,
+        0,
+        local_offset,
+    )
+    return header + entry.name_bytes + extra
+
+
+def _stored_zip_end_records(
+    entry_count: int, central_size: int, central_offset: int
+) -> tuple[bytes, bytes]:
+    if not (
+        entry_count >= _UINT16_MAX
+        or central_size >= _UINT32_MAX
+        or central_offset >= _UINT32_MAX
+    ):
+        return (
+            struct.pack(
+                "<IHHHHIIH",
+                0x06054B50,
+                0,
+                0,
+                entry_count,
+                entry_count,
+                central_size,
+                central_offset,
+                0,
+            ),
+            b"",
+        )
+
+    end_record = struct.pack(
+        "<IQHHIIQQQQ",
+        0x06064B50,
+        44,
+        45,
+        45,
+        0,
+        0,
+        entry_count,
+        entry_count,
+        central_size,
+        central_offset,
+    )
+    locator = struct.pack(
+        "<IIQI", 0x07064B50, 0, central_offset + central_size, 1
+    ) + struct.pack(
+        "<IHHHHIIH",
+        0x06054B50,
+        0,
+        0,
+        _UINT16_MAX,
+        _UINT16_MAX,
+        _UINT32_MAX,
+        _UINT32_MAX,
+        0,
+    )
+    return end_record, locator
+
+
+def _crc32_file(path: Path) -> tuple[int, int]:
+    before = path.stat()
+    digest = 0
+    size = 0
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(FILE_CHUNK_BYTES), b""):
+            digest = zlib.crc32(chunk, digest)
+            size += len(chunk)
+    after = path.stat()
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        raise RuntimeError(f"Prepared page audio changed while exporting: {path.name}")
+    return digest & _UINT32_MAX, size
+
+
+def _safe_page_archive_filename(title: str, start_page: int, end_page: int) -> str:
+    stem = re.sub(r"\.(pdf|epub|txt|md)$", "", str(title or "Book"), flags=re.IGNORECASE)
+    stem = re.sub(r'[<>:"/\\|?*]', "-", stem)
+    stem = "".join(character for character in stem if ord(character) >= 32)
+    stem = re.sub(r"[. ]+$", "", stem).strip() or "book"
+    return f"{stem}-pages-{start_page}-{end_page}.zip"
+
+
+def prepare_page_audio_archive(
+    book_id: str, profile: str, start_page: int, end_page: int
+) -> PreparedPageAudioArchive:
+    """Validate and plan a STORE-only ZIP without copying or buffering audio."""
+    if (
+        isinstance(start_page, bool)
+        or isinstance(end_page, bool)
+        or not isinstance(start_page, int)
+        or not isinstance(end_page, int)
+        or start_page < 1
+        or end_page < start_page
+    ):
+        raise ValueError("Choose a valid inclusive page range.")
+
+    # Validate both identifiers and anchor all resolved files below the library.
+    try:
+        book_root = book_dir(book_id).resolve(strict=True)
+        book_root.relative_to(library_root().resolve(strict=True))
+    except ValueError as exc:
+        raise ValueError("Invalid book id.") from exc
+    page_audio_path(book_id, profile, start_page)
+    book = get_book(book_id)
+    page_count = int(book.get("pageCount") or len(book.get("pageHashes") or {}))
+    if end_page > page_count:
+        raise ValueError(f"Page range cannot exceed the book's {page_count} pages.")
+
+    audio_root = book_root / "audio" / profile
+    entries: list[_StoredZipEntry] = []
+    for page in range(start_page, end_page + 1):
+        metadata = get_page(book_id, page)
+        path = page_audio_path(book_id, profile, page)
+        try:
+            resolved = path.resolve(strict=True)
+            resolved.relative_to(audio_root)
+        except (FileNotFoundError, ValueError) as exc:
+            raise PreparedPageAudioIncomplete(
+                f"No prepared audio for page {page}."
+            ) from exc
+        if (
+            not resolved.is_file()
+            or prepared_audio_metadata(book_id, profile, page, metadata) is None
+        ):
+            raise PreparedPageAudioIncomplete(f"No prepared audio for page {page}.")
+        checksum, size = _crc32_file(resolved)
+        entries.append(
+            _StoredZipEntry(
+                name=f"page-{page}.wav",
+                size=size,
+                crc=checksum,
+                path=resolved,
+            )
+        )
+
+    exported_at = datetime.now(timezone.utc)
+    manifest = json.dumps(
+        {
+            "bookTitle": str(book.get("title") or "Book"),
+            "pageCount": end_page - start_page + 1,
+            "startPage": start_page,
+            "endPage": end_page,
+            "exportedAt": exported_at.isoformat(timespec="milliseconds").replace(
+                "+00:00", "Z"
+            ),
+        },
+        indent=2,
+        ensure_ascii=False,
+    ).encode("utf-8")
+    entries.append(
+        _StoredZipEntry(
+            name="manifest.json",
+            size=len(manifest),
+            crc=zlib.crc32(manifest) & _UINT32_MAX,
+            data=manifest,
+        )
+    )
+
+    year = min(2107, max(1980, exported_at.year))
+    dos_date = ((year - 1980) << 9) | (exported_at.month << 5) | exported_at.day
+    dos_time = (
+        (exported_at.hour << 11)
+        | (exported_at.minute << 5)
+        | (exported_at.second // 2)
+    )
+    entries, central_size, central_offset, _ = _plan_stored_zip(
+        entries, dos_time=dos_time, dos_date=dos_date
+    )
+    end_record, end_tail = _stored_zip_end_records(
+        len(entries), central_size, central_offset
+    )
+    return PreparedPageAudioArchive(
+        filename=_safe_page_archive_filename(str(book.get("title") or "Book"), start_page, end_page),
+        content_length=central_offset + central_size + len(end_record) + len(end_tail),
+        entries=tuple(entries),
+        central_size=central_size,
+        central_offset=central_offset,
+    )
+
+
+def iter_prepared_page_audio_archive(
+    archive: PreparedPageAudioArchive,
+):
+    """Yield local records, bounded file chunks, and the central directory."""
+    for entry in archive.entries:
+        yield _stored_zip_local_header(entry)
+        if entry.data is not None:
+            if len(entry.data) != entry.size:
+                raise RuntimeError(f"Prepared archive metadata changed: {entry.name}")
+            if entry.data:
+                yield entry.data
+            continue
+
+        remaining = entry.size
+        before = entry.path.stat()
+        digest = 0
+        with entry.path.open("rb") as source:
+            while remaining:
+                chunk = source.read(min(FILE_CHUNK_BYTES, remaining))
+                if not chunk:
+                    raise RuntimeError(f"Prepared page audio is incomplete: {entry.name}")
+                digest = zlib.crc32(chunk, digest)
+                remaining -= len(chunk)
+                yield chunk
+            if source.read(1):
+                raise RuntimeError(f"Prepared page audio changed while streaming: {entry.name}")
+        after = entry.path.stat()
+        if (
+            (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns)
+            or digest & _UINT32_MAX != entry.crc
+        ):
+            raise RuntimeError(f"Prepared page audio changed while streaming: {entry.name}")
+
+    central_size = archive.central_size
+    for entry in archive.entries:
+        yield _stored_zip_central_record(entry)
+    end_record, end_tail = _stored_zip_end_records(
+        len(archive.entries),
+        central_size,
+        archive.central_offset,
+    )
+    yield end_record
+    if end_tail:
+        yield end_tail
 
 
 def _manifest_path(book_id: str) -> Path:

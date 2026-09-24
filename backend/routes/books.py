@@ -5,9 +5,10 @@ import asyncio
 import os
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
@@ -202,6 +203,44 @@ async def get_prepared_audio(book_id: str, profile_id: str, page: int):
         return FileResponse(audio, media_type="audio/wav")
     except (ValueError, FileNotFoundError) as exc:
         _error("AUDIO_NOT_FOUND", str(exc), 404)
+
+
+def _attachment_disposition(filename: str) -> str:
+    fallback = filename.encode("ascii", "replace").decode("ascii").replace('"', "_")
+    return f'attachment; filename="{fallback}"; filename*=UTF-8\'\'{quote(filename, safe="")}'
+
+
+@router.get("/{book_id}/profiles/{profile_id}/page-audio")
+async def download_prepared_page_archive(
+    book_id: str,
+    profile_id: str,
+    start_page: int,
+    end_page: int,
+):
+    try:
+        archive = await asyncio.to_thread(
+            library.prepare_page_audio_archive,
+            book_id,
+            profile_id,
+            start_page,
+            end_page,
+        )
+    except library.PreparedPageAudioIncomplete as exc:
+        _error("PREPARED_AUDIO_INCOMPLETE", str(exc), 409)
+    except ValueError as exc:
+        _error("INVALID_PAGE_AUDIO_RANGE", str(exc))
+    except FileNotFoundError as exc:
+        _error("BOOK_NOT_FOUND", str(exc), 404)
+
+    return StreamingResponse(
+        library.iter_prepared_page_audio_archive(archive),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": _attachment_disposition(archive.filename),
+            "Content-Length": str(archive.content_length),
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.post("/{book_id}/preparations", status_code=202)

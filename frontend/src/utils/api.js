@@ -413,6 +413,10 @@ export async function getPreparedPage(bookId, profileId, page) {
     return data;
 }
 
+export function preparedPageAudioArchiveUrl(bookId, profileId, startPage, endPage) {
+    return `${API_BASE_URL}/books/${encodeURIComponent(bookId)}/profiles/${encodeURIComponent(profileId)}/page-audio?start_page=${encodeURIComponent(startPage)}&end_page=${encodeURIComponent(endPage)}`;
+}
+
 export async function createBookPreparation(bookId, voiceId, languageId) {
     const response = await fetch(`${API_BASE_URL}/books/${bookId}/preparations`, {
         method: 'POST',

@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
-import { exportCachedAudio, getPreparedPage } from '../../utils/api';
 import {
-    buildPageAudioZip,
-    createSinglePageDownload,
-    pageAudioFilename,
-} from '../../utils/pageAudioZip';
+    exportCachedAudio,
+    preparedPageAudioArchiveUrl,
+} from '../../utils/api';
+import { createSinglePageDownload } from '../../utils/pageAudioDownload';
 import { usePopoverMenu } from '../../hooks/usePopoverMenu';
 
 function downloadFile(url, filename) {
     const link = document.createElement('a');
+    if (filename) link.download = filename;
     link.href = url;
-    link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -76,41 +75,15 @@ export default function ReaderPageExport({
         }
     };
 
-    const downloadRange = async () => {
+    const downloadRange = () => {
         const start = Number(startPage);
         const end = Number(endPage);
         if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > numPages) {
             toast.error('Choose a valid inclusive page range.');
             return;
         }
-        try {
-            const selected = await Promise.all(
-                Array.from({ length: end - start + 1 }, (_, index) => start + index)
-                    .map((page) => getPreparedPage(book.id, profile?.id, page)),
-            );
-            if (selected.some((page) => !page?.audioUrl)) {
-                const missing = selected
-                    .map((page, index) => (page?.audioUrl ? null : start + index))
-                    .filter(Boolean);
-                throw new Error(`No prepared audio for page${missing.length === 1 ? '' : 's'} ${missing.join(', ')}.`);
-            }
-            const pages = selected.map((page, index) => ({ ...page, page: start + index }));
-            const zip = await buildPageAudioZip({
-                bookTitle: book.title,
-                pages,
-                startPage: start,
-                endPage: end,
-                onProgress: ({ total, page }) => {
-                    toast.info(`Downloading page ${page} of ${total}`);
-                },
-            });
-            const url = URL.createObjectURL(zip);
-            downloadFile(url, pageAudioFilename(book.title, start, end));
-            setTimeout(() => URL.revokeObjectURL(url), 0);
-            toast.success(`Downloaded pages ${start}–${end}.`);
-        } catch (error) {
-            toast.error(error?.message || `Could not download pages ${startPage}–${endPage}.`);
-        }
+        downloadFile(preparedPageAudioArchiveUrl(book.id, profile?.id, start, end));
+        toast.info(`Downloading pages ${start}–${end}…`);
     };
 
     return (

@@ -14,12 +14,14 @@ import {
   getStudioWorkspace,
   narrateTextStream,
   openStudioProjectFolder,
+  preparedPageAudioArchiveUrl,
   pronounceText,
   signOut,
   translateText,
   uploadStudioSource,
   waitForStudioJob,
 } from './api';
+
 
 describe('pronounceText', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -154,6 +156,14 @@ describe('deletePreparedBook', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringMatching(/\/books\/book%2Fone$/),
       { method: 'DELETE' },
+    );
+  });
+});
+
+describe('preparedPageAudioArchiveUrl', () => {
+  it('encodes identifiers and returns the inclusive backend stream URL', () => {
+    expect(preparedPageAudioArchiveUrl('book/one', 'profile/one', 2, 3)).toContain(
+      '/api/books/book%2Fone/profiles/profile%2Fone/page-audio?start_page=2&end_page=3',
     );
   });
 });
