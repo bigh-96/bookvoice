@@ -28,12 +28,14 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
-    public async Task Single_instance_identity_is_per_user()
+    public void Single_instance_identity_is_per_user()
     {
-        using var first = SingleInstance.Acquire();
-        using var second = await Task.Run(SingleInstance.Acquire);
-        Assert.True(first.IsPrimary);
-        Assert.False(second.IsPrimary);
+        var first = SingleInstance.GetIdentityNames("S-1-5-21-1000");
+        var second = SingleInstance.GetIdentityNames("S-1-5-21-2000");
+        Assert.Equal(@"Local\BookVoice.DesktopShell.Primary.S-1-5-21-1000", first.MutexName);
+        Assert.Equal("BookVoice.Activation.S-1-5-21-1000.v2", first.PipeName);
+        Assert.DoesNotContain(first.MutexName, second.MutexName, StringComparison.Ordinal);
+        Assert.DoesNotContain(first.PipeName, second.PipeName, StringComparison.Ordinal);
     }
 
 

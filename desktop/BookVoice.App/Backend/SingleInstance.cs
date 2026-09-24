@@ -33,13 +33,20 @@ internal sealed class SingleInstance : IDisposable
         using var current = WindowsIdentity.GetCurrent();
         var userSid = current.User?.Value
             ?? throw new InvalidOperationException("The current Windows user SID is unavailable.");
+        var (mutexName, pipeName) = GetIdentityNames(userSid);
+        var mutex = new Mutex(initiallyOwned: false, mutexName, out _);
+        var isPrimary = mutex.WaitOne(TimeSpan.Zero);
+        return new SingleInstance(isPrimary ? mutex : null, pipeName);
+    }
+
+    internal static (string MutexName, string PipeName) GetIdentityNames(string userSid)
+    {
         // Local\ limits the mutex to the current terminal session. Including
         // the SID prevents separate users in that session from contending for
         // the same shell even when their session namespaces overlap.
-        var mutexName = $@"Local\BookVoice.DesktopShell.Primary.{userSid}";
-        var mutex = new Mutex(initiallyOwned: false, mutexName, out _);
-        var isPrimary = mutex.WaitOne(TimeSpan.Zero);
-        return new SingleInstance(isPrimary ? mutex : null, $"BookVoice.Activation.{userSid}.v2");
+        return (
+            $@"Local\BookVoice.DesktopShell.Primary.{userSid}",
+            $"BookVoice.Activation.{userSid}.v2");
     }
 
     public bool IsPrimary => _primaryMutex is not null;
