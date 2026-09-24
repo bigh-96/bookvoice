@@ -22,6 +22,7 @@ export function useBookActions({ toast, getVoiceId, getLanguageId }) {
     const [jobs, setJobs] = useState({});
     const pollRefs = useRef({});
     const mountedRef = useRef(true);
+    const pollGenerationRef = useRef({});
 
     const setJob = useCallback((bookId, job) => {
         if (!mountedRef.current) return;
@@ -34,6 +35,7 @@ export function useBookActions({ toast, getVoiceId, getLanguageId }) {
     }, []);
 
     const stopPolling = useCallback((bookId) => {
+        pollGenerationRef.current[bookId] = (pollGenerationRef.current[bookId] || 0) + 1;
         if (pollRefs.current[bookId]) {
             clearInterval(pollRefs.current[bookId]);
             delete pollRefs.current[bookId];
@@ -63,10 +65,12 @@ export function useBookActions({ toast, getVoiceId, getLanguageId }) {
             });
             toast.success(`Preparing “${book.title || 'book'}”. You can keep working meanwhile.`);
             stopPolling(bookId);
+            const pollGeneration = pollGenerationRef.current[bookId];
             pollRefs.current[bookId] = setInterval(async () => {
                 try {
                     const next = await getBookPreparation(job.id);
                     if (!mountedRef.current) return;
+                    if (pollGenerationRef.current[bookId] !== pollGeneration) return;
                     if (next.status === 'COMPLETED' || next.status === 'FAILED' || next.status === 'CANCELLED') {
                         stopPolling(bookId);
                         setJob(bookId, null);
@@ -122,10 +126,12 @@ export function useBookActions({ toast, getVoiceId, getLanguageId }) {
             });
             const title = (book.title || 'book').replace(/\.(pdf|epub|txt|md)$/i, '');
             stopPolling(bookId);
+            const pollGeneration = pollGenerationRef.current[bookId];
             pollRefs.current[bookId] = setInterval(async () => {
                 try {
                     const status = await getBookAudiobook(bookId, job.jobId);
                     if (!mountedRef.current) return;
+                    if (pollGenerationRef.current[bookId] !== pollGeneration) return;
                     if (status.status === 'COMPLETED') {
                         stopPolling(bookId);
                         setJob(bookId, null);
@@ -151,6 +157,7 @@ export function useBookActions({ toast, getVoiceId, getLanguageId }) {
                         pageCount: status.pageCount,
                     });
                 } catch (error) {
+                    if (pollGenerationRef.current[bookId] !== pollGeneration) return;
                     stopPolling(bookId);
                     if (mountedRef.current) {
                         setJob(bookId, null);
