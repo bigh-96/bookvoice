@@ -14,6 +14,8 @@ DEFAULT_PAGE_MAX_CHARS = 6000
 MAX_EPUB_ENTRIES = 20_000
 MAX_EPUB_MEMBER_BYTES = 8 * 1024 * 1024
 MAX_EPUB_EXPANDED_BYTES = 64 * 1024 * 1024
+MAX_EPUB_READ_BYTES = 128 * 1024 * 1024
+MAX_EPUB_CHAPTERS = 10_000
 MAX_EPUB_COMPRESSION_RATIO = 200
 
 _SENTENCE_BOUNDARY = re.compile(r"[.!?…]+(?:[\"'”’)\]]*)?\s+")
@@ -57,8 +59,12 @@ def extract_epub(path: Path) -> dict:
         opf_root = _parse_xml(bundle.read(opf_path))
         title = _epub_title(opf_root)
         documents = _spine_documents(opf_root, opf_path)
+        budget: dict[str, int] = {"bytes": 0}
         chapters = [
-            {"title": _document_title(bundle, href), "text": _document_text(bundle, href)}
+            {
+                "title": _document_title(bundle, href, budget),
+                "text": _document_text(bundle, href, budget),
+            }
             for href in documents
         ]
     return {"title": title, "chapters": chapters}
@@ -260,7 +266,9 @@ def _spine_documents(opf_root: ElementTree.Element, opf_path: str) -> list[str]:
             idref = element.get("idref")
             if idref:
                 spine_refs.append(idref)
-    documents = [manifest[idref] for idref in spine_refs if idref in manifest]
+    documents = list(dict.fromkeys(manifest[idref] for idref in spine_refs if idref in manifest))
+    if len(documents) > MAX_EPUB_CHAPTERS:
+        raise ValueError("The EPUB contains too many readable chapters.")
     if not documents:
         raise ValueError("The EPUB file does not declare any readable chapters.")
     return documents
@@ -272,23 +280,28 @@ def _resolve_href(opf_path: str, href: str) -> str:
     return resolved.lstrip("/")
 
 
-def _read_member(bundle: zipfile.ZipFile, name: str) -> bytes:
+def _read_member(bundle: zipfile.ZipFile, name: str, budget: dict[str, int] | None = None) -> bytes:
     try:
-        return bundle.read(name)
+        payload = bundle.read(name)
     except KeyError as exc:
         raise ValueError(f"The EPUB file is missing the chapter file {name}.") from exc
+    if budget is not None:
+        budget["bytes"] = budget.get("bytes", 0) + len(payload)
+        if budget["bytes"] > MAX_EPUB_READ_BYTES:
+            raise ValueError("The EPUB expands beyond the allowed read budget.")
+    return payload
 
 
-def _document_title(bundle: zipfile.ZipFile, href: str) -> str | None:
+def _document_title(bundle: zipfile.ZipFile, href: str, budget: dict[str, int] | None = None) -> str | None:
     parser = _ChapterTitleParser()
-    parser.feed(_read_member(bundle, href).decode("utf-8", errors="replace"))
+    parser.feed(_read_member(bundle, href, budget).decode("utf-8", errors="replace"))
     parser.close()
     return parser.title
 
 
-def _document_text(bundle: zipfile.ZipFile, href: str) -> str:
+def _document_text(bundle: zipfile.ZipFile, href: str, budget: dict[str, int] | None = None) -> str:
     parser = _EpubTextParser()
-    parser.feed(_read_member(bundle, href).decode("utf-8", errors="replace"))
+    parser.feed(_read_member(bundle, href, budget).decode("utf-8", errors="replace"))
     parser.close()
     return parser.text
 
