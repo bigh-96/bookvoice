@@ -171,9 +171,18 @@ class HandoffTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_install_refuses_before_the_installer_has_been_staged(self):
-        with patch.object(update_service, "supported", return_value=True):
+        with patch.object(update_service, "supported", return_value=True), patch.object(
+            update_service, "app_version", return_value="2.6.3"
+        ):
             with self.assertRaises(FileNotFoundError):
                 update_service.begin_install("2.7.0")
+
+    def test_install_rejects_version_path_traversal(self):
+        with patch.object(update_service, "supported", return_value=True):
+            with patch.object(update_service, "app_version", return_value="2.6.3"):
+                with self.assertRaises(ValueError):
+                    update_service.begin_install("../evil")
+        self.assertFalse(update_service.pending_path().exists())
 
     def test_install_writes_the_sentinel_the_watchdog_reads(self):
         staged = Path(self.temp.name) / "updates" / "2.7.0" / update_service.LAUNCHER_ASSET
@@ -181,7 +190,9 @@ class HandoffTests(unittest.TestCase):
         staged.write_bytes(b"installer")
 
         started = []
-        with patch.object(update_service, "supported", return_value=True):
+        with patch.object(update_service, "supported", return_value=True), patch.object(
+            update_service, "app_version", return_value="2.6.3"
+        ):
             with patch.object(update_service.threading, "Thread") as thread:
                 thread.side_effect = lambda **kw: started.append(kw) or unittest.mock.MagicMock()
                 payload = update_service.begin_install("2.7.0")

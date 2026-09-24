@@ -219,9 +219,26 @@ def _sha256(path: Path) -> str:
     return value.hexdigest()
 
 
+def _validated_version(version: str) -> str:
+    """Validate a release version before it becomes a filesystem component."""
+    raw = str(version or "").strip().lstrip("vV")
+    if parse_version(raw) is None or raw != str(version or "").strip():
+        raise ValueError("Invalid update version.")
+    return raw
+
+
+def _staged_path(version: str) -> Path:
+    safe_version = _validated_version(version)
+    root = _updates_dir().resolve()
+    candidate = (root / safe_version / LAUNCHER_ASSET).resolve()
+    if not candidate.is_relative_to(root):
+        raise ValueError("Invalid update version.")
+    return candidate
+
+
 def staged_installer(version: str) -> Path | None:
     """The already-downloaded installer for ``version``, if it is intact."""
-    candidate = _updates_dir() / version / LAUNCHER_ASSET
+    candidate = _staged_path(version)
     if candidate.is_file() and candidate.stat().st_size > 0:
         return candidate
     return None
@@ -266,11 +283,12 @@ def download_installer(version: str, *, tag: str | None = None) -> Path:
 
     Audit finding C-22 / Q6: enforce a 1 GiB hard cap on bytes received
     during streaming, so a 2 GiB blob cannot OOM the process even if
-    the checksum would have caught it at the end. Mirrors the cap in
-    scripts/setup_bootstrapper.py:74.
+    the checksum would have caught it at the end.
     """
-    tag = tag or f"v{version}"
-    existing = staged_installer(version)
+    safe_version = _validated_version(version)
+    tag = tag or f"v{safe_version}"
+    existing = staged_installer(safe_version)
+    target = _staged_path(safe_version)
     manifest = _fetch_manifest(tag)
     expected = (manifest.get("assets") or {}).get(LAUNCHER_ASSET)
     if not isinstance(expected, dict) or "sha256" not in expected or "size" not in expected:
@@ -283,38 +301,37 @@ def download_installer(version: str, *, tag: str | None = None) -> Path:
             f"is outside (0, {MAX_ASSET_BYTES}] bytes."
         )
 
-    target = _updates_dir() / version / LAUNCHER_ASSET
     if existing and existing.stat().st_size == total and _sha256(existing) == expected["sha256"]:
-        _set_status(state="ready", version=version, received=total, total=total, error=None)
+        _set_status(state="ready", version=safe_version, received=total, total=total, error=None)
         return existing
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_suffix(target.suffix + ".part")
-    _set_status(state="downloading", version=version, received=0, total=total, error=None)
+    partial = target.with_suffix(target.suffix + f".{os.getpid()}.part")
+    _set_status(state="downloading", version=safe_version, received=0, total=total, error=None)
 
     url = f"{RELEASES_URL}/download/{tag}/{LAUNCHER_ASSET}"
     received = 0
-    with urllib.request.urlopen(url, timeout=NETWORK_TIMEOUT) as response, partial.open("wb") as output:
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            # Per-chunk cap: refuse to grow the partial beyond
-            # MAX_ASSET_BYTES even if the server streams more.
-            if received + len(chunk) > MAX_ASSET_BYTES:
-                raise RuntimeError(
-                    f"Aborting {LAUNCHER_ASSET}: response exceeded "
-                    f"{MAX_ASSET_BYTES} bytes."
-                )
-            output.write(chunk)
-            received += len(chunk)
-            _set_status(received=received)
+    try:
+        with urllib.request.urlopen(url, timeout=NETWORK_TIMEOUT) as response, partial.open("wb") as output:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                if received + len(chunk) > MAX_ASSET_BYTES:
+                    raise RuntimeError(
+                        f"Aborting {LAUNCHER_ASSET}: response exceeded {MAX_ASSET_BYTES} bytes."
+                    )
+                output.write(chunk)
+                received += len(chunk)
+                _set_status(received=received)
 
-    if partial.stat().st_size != total or _sha256(partial) != expected["sha256"]:
+        if partial.stat().st_size != total or _sha256(partial) != expected["sha256"]:
+            raise RuntimeError(f"Checksum verification failed for {LAUNCHER_ASSET}.")
+        os.replace(partial, target)
+    except Exception:
         partial.unlink(missing_ok=True)
-        raise RuntimeError(f"Checksum verification failed for {LAUNCHER_ASSET}.")
-    os.replace(partial, target)
-    _set_status(state="ready", received=total, total=total, error=None)
+        raise
+    _set_status(state="ready", version=safe_version, received=total, total=total, error=None)
     return target
 
 
@@ -345,12 +362,17 @@ def begin_install(version: str, *, exit_delay: float = 1.5) -> dict:
     """
     if not supported():
         raise RuntimeError("Updates install from the Windows desktop app only.")
-    installer = staged_installer(version)
+    safe_version = _validated_version(version)
+    if not is_newer(safe_version, app_version()):
+        raise RuntimeError(f"{safe_version} is not newer than the installed version.")
+    installer = staged_installer(safe_version)
     if installer is None:
         raise FileNotFoundError("The update has not been downloaded yet.")
+    if not installer.is_file() or not installer.resolve().is_relative_to(_updates_dir().resolve()):
+        raise FileNotFoundError("The update installer is outside the updates directory.")
 
     payload = {
-        "version": version,
+        "version": safe_version,
         "installer": str(installer),
         "requestedAt": time.time(),
     }
