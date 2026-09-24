@@ -18,6 +18,7 @@ import {
     buildWordSpanMap,
     splitTextLayerWordRuns,
 } from '../../utils/pdfHighlight';
+import { useRovingWordFocus } from '../../hooks/reader/useRovingWordFocus';
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 export default function PdfStage({
@@ -36,18 +37,28 @@ export default function PdfStage({
     const textLayerRef = useRef(null);
     const wordSpanMapRef = useRef([]);
     const previousHighlightRef = useRef(null);
+    const [wordCount, setWordCount] = useState(0);
     useEffect(() => {
         const root = textLayerRef.current;
         const textLayer = root?.querySelector('.react-pdf__Page__textContent') || root;
         if (!textLayer) return;
         previousHighlightRef.current = null;
         wordSpanMapRef.current = [];
-        if (!hasMeasuredTimings || !pageText) return;
+        if (!hasMeasuredTimings || !pageText) {
+            setWordCount(0);
+            return;
+        }
         splitTextLayerWordRuns(textLayer);
         wordSpanMapRef.current = buildWordSpanMap(pageText.split(/\s+/).filter(Boolean), textLayer);
         wordSpanMapRef.current.forEach((span, index) => {
-            if (span) span.dataset.wordIndex = String(index);
+            if (!span) return;
+            span.classList.add('pdf-word-fragment');
+            span.dataset.wordIndex = String(index);
+            span.id = `pdf-page-${pageNumber}-word-${index}`;
+            span.setAttribute('role', 'option');
+            span.tabIndex = -1;
         });
+        setWordCount(wordSpanMapRef.current.filter(Boolean).length);
     }, [pageNumber, pageText, hasMeasuredTimings]);
 
     useEffect(() => {
@@ -58,11 +69,28 @@ export default function PdfStage({
         }
     }, [currentWord, hasMeasuredTimings]);
 
+    const { activeIndex, handleKeyDown, setActiveIndex } = useRovingWordFocus({
+        count: wordCount,
+        followIndex: currentWord,
+        onActivate: (index) => {
+            const span = wordSpanMapRef.current[index];
+            if (span && hasMeasuredTimings) onWordActivate?.(span.textContent, index);
+        },
+    });
+
     const activateWord = (event) => {
         const target = event.target.closest?.('.pdf-word-fragment');
         if (!target || !hasMeasuredTimings) return;
-        onWordActivate?.(target.textContent, Number(target.dataset.wordIndex));
+        const index = Number(target.dataset.wordIndex);
+        if (Number.isFinite(index)) setActiveIndex(index);
+        onWordActivate?.(target.textContent, index);
     };
+    useEffect(() => {
+        wordSpanMapRef.current.forEach((span, index) => {
+            span?.classList.toggle('is-roving-active', index === activeIndex);
+        });
+    }, [activeIndex, wordCount]);
+
 
     // Fit the page to the viewport width; the CSS `zoom` on the wrapper
     // then scales that fit width up or down — the same split that lets
@@ -101,24 +129,35 @@ export default function PdfStage({
                 >
                     <div className="pdf-page-wrapper pdf-page-current" style={{ zoom: displayZoom }}>
                         <div
-                            ref={textLayerRef}
-                            className="react-pdf__Page__textContent"
-                            onClick={activateWord}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                    event.preventDefault();
-                                    activateWord(event);
-                                }
-                            }}
+                            className="pdf-word-composite"
+                            role="listbox"
+                            tabIndex={0}
+                            aria-label={`PDF word pronunciation controls for page ${pageNumber}`}
+                            aria-describedby={`pdf-page-${pageNumber}-word-instructions`}
+                            aria-activedescendant={wordCount ? `pdf-page-${pageNumber}-word-${activeIndex}` : undefined}
+                            aria-disabled={!hasMeasuredTimings}
+                            onKeyDown={handleKeyDown}
                         >
-                            <Page
-                                pageNumber={pageNumber}
-                                width={pageWidth || undefined}
-                                renderAnnotationLayer={false}
-                                renderTextLayer={true}
-                                className="pdf-page-fit"
-                                loading={<div className="skeleton skeleton--block skeleton--page" />}
-                            />
+                            <span id={`pdf-page-${pageNumber}-word-instructions`} className="sr-only">
+                                {hasMeasuredTimings
+                                    ? 'Use arrow keys to move between words, Home or End to jump, and Enter or Space to pronounce.'
+                                    : 'Word pronunciation becomes available when this PDF page has measured word timings.'}
+                            </span>
+                            <div
+                                ref={textLayerRef}
+                                className="react-pdf__Page__textContent"
+                                onClick={activateWord}
+                            >
+                                <Page
+                                    pageNumber={pageNumber}
+                                    pageText={pageText}
+                                    width={pageWidth || undefined}
+                                    renderAnnotationLayer={false}
+                                    renderTextLayer={true}
+                                    className="pdf-page-fit"
+                                    loading={<div className="skeleton skeleton--block skeleton--page" />}
+                                />
+                            </div>
                         </div>
                     </div>
                 </Document>

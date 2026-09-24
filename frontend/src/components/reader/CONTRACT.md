@@ -15,7 +15,7 @@
 | **Supported now, measured only** | Word state and highlighting | `useReaderNarration` exposes a current word only for a complete monotonic timing map. `TextStage` and `PdfStage` highlight measured words; PDF spans rebind after page changes. |
 | **Supported now, explicit action** | Scanned-PDF OCR | Reader extracts the embedded text layer without implicit OCR. More exposes **Run OCR for this page**, which uses the existing `usePdfDocument`/OCR path and persists the result when a book id exists. |
 | **Supported now, no second transport** | Leaving Reader | Reader's existing playback stops on unmount; other views show a disabled **Return to book** state instead of a second audio state machine. |
-| **Supported now, measured-only for PDF** | Click-to-pronounce | Text words are buttons activated by click, Enter, or Space. Neural pronunciation runs alongside narration; the OS voice is the fallback. PDF text-layer activation requires measured timings. |
+| **Supported now, measured-only for PDF** | Click-to-pronounce and roving word controls | `TextStage` and `PdfStage` expose one focusable word composite per page (single Tab stop, Arrow/Home/End movement, Enter/Space activation, pointer activation, and visible active focus). Neural pronunciation runs alongside narration; the OS voice is the fallback. PDF word activation requires measured timings. |
 | **Supported now** | Per-page WAV/ZIP export | `ReaderPageExport` uses `exportCachedAudio` for the current prepared page and navigates to the backend's inclusive-range STORE-only ZIP stream with `manifest.json`. The backend reuses cached WAVs without client or temporary-file buffering, and downloads never overwrite narration transport or reading progress. |
 | **Intentionally deferred** | Pan/drag and auto-turn | Reader supports zoom/fit and page controls, not drag-to-pan or automatic page turn. |
 | **Supported now, measured only** | Follow-narration auto-scroll | The persistent checkbox follows the measured active word in both stages; PDF is disabled with an explanation when the current page lacks timings. |
@@ -115,12 +115,10 @@ The open-book state uses the same root class and contains the accessible
 
 ## Verification surface
 
-Focused contracts are covered by:
-
 - `Reader.test.jsx` — open/deep-link, navigation, search, bookmarks, progress,
   playback, and prepared-page narration behavior.
-- `useReaderNarration.test.js` — playback stop semantics and prepared `bookId`
-  forwarding.
+- `TextStage.test.jsx` and `PdfStage.test.jsx` — roving word focus, keyboard
+  activation, pointer-compatible controls, and PDF timing gating.
 - `bookFiles.test.js` — server-id versus local-file progress identity.
 - `UpdateBanner.test.jsx` — updater reachability is app-owned; install still
   requires confirmation.

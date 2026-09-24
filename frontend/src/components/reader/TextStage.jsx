@@ -1,3 +1,5 @@
+import { useRovingWordFocus } from '../../hooks/reader/useRovingWordFocus';
+
 /**
  * TextStage — the plain-text book view (EPUB / TXT / MD).
  *
@@ -20,6 +22,15 @@ function splitParagraphs(text) {
 }
 
 export default function TextStage({ text, pageNumber, numPages, displayZoom, isLoading, currentWord, onWordActivate }) {
+    const paragraphs = splitParagraphs(text);
+    const words = paragraphs.flatMap((paragraph) => paragraph.split(/\s+/).filter(Boolean));
+    const instructionId = `text-page-${pageNumber}-word-instructions`;
+    const { activeIndex, handleKeyDown, setActiveIndex } = useRovingWordFocus({
+        count: words.length,
+        followIndex: currentWord,
+        onActivate: (index) => onWordActivate?.(words[index]),
+    });
+
     // Loading the next page must not look like an empty result. Render a
     // skeleton while the page is being resolved; show the empty state only
     // when the fetch has completed and the page is genuinely empty. (F-09.)
@@ -44,44 +55,56 @@ export default function TextStage({ text, pageNumber, numPages, displayZoom, isL
             </div>
         );
     }
-    const paragraphs = splitParagraphs(text);
-    // F-08: split each paragraph into word-level spans so `useWordHighlight`
-    // can mark the currently-narrated word with `.is-current-word`. We track
-    // the running word index across paragraphs because the hook passes a
-    // single global index for the whole page text.
     let runningIndex = 0;
     return (
-        <div
-            className="text-page-column"
-            style={{ zoom: displayZoom }}
-            aria-label={`Page ${pageNumber} of ${numPages}`}
-        >
-            {paragraphs.map((paragraph, paragraphIndex) => {
-                const words = paragraph.split(/\s+/).filter(Boolean);
-                const paragraphStart = runningIndex;
-                runningIndex += words.length;
-                return (
-                    <p key={paragraphIndex}>
-                        {words.map((word, wordIndex) => {
-                            const globalIndex = paragraphStart + wordIndex;
-                            const isCurrent = Number.isFinite(currentWord)
-                                && globalIndex === currentWord;
-                            return (
-                                <button
-                                    type="button"
-                                    key={`${paragraphIndex}-${wordIndex}`}
-                                    className={`reader-word${isCurrent ? ' is-current-word' : ''}`}
-                                    onClick={() => onWordActivate?.(word)}
-                                    aria-label={`Pronounce ${word}`}
-                                >
-                                    {word}
-                                    {wordIndex < words.length - 1 ? ' ' : ''}
-                                </button>
-                            );
-                        })}
-                    </p>
-                );
-            })}
-        </div>
+        <>
+            <span id={instructionId} className="sr-only">
+                Use arrow keys to move between words, Home or End to jump, and Enter or Space to pronounce.
+            </span>
+            <div
+                className="text-page-column"
+                style={{ zoom: displayZoom }}
+                role="listbox"
+                tabIndex={0}
+                aria-label={`Pronunciation controls for page ${pageNumber} of ${numPages}`}
+                aria-describedby={instructionId}
+                aria-activedescendant={words.length ? `text-page-${pageNumber}-word-${activeIndex}` : undefined}
+                onKeyDown={handleKeyDown}
+            >
+                {paragraphs.map((paragraph, paragraphIndex) => {
+                    const paragraphWords = paragraph.split(/\s+/).filter(Boolean);
+                    const paragraphStart = runningIndex;
+                    runningIndex += paragraphWords.length;
+                    return (
+                        <p key={paragraphIndex}>
+                            {paragraphWords.map((word, wordIndex) => {
+                                const globalIndex = paragraphStart + wordIndex;
+                                const isCurrent = Number.isFinite(currentWord) && globalIndex === currentWord;
+                                const isActive = globalIndex === activeIndex;
+                                return (
+                                    <button
+                                        type="button"
+                                        key={`${paragraphIndex}-${wordIndex}`}
+                                        id={`text-page-${pageNumber}-word-${globalIndex}`}
+                                        role="option"
+                                        tabIndex={-1}
+                                        aria-selected={isActive}
+                                        className={`reader-word${isCurrent ? ' is-current-word' : ''}${isActive ? ' is-roving-active' : ''}`}
+                                        onClick={() => {
+                                            setActiveIndex(globalIndex);
+                                            onWordActivate?.(word);
+                                        }}
+                                        aria-label={`Pronounce ${word}`}
+                                    >
+                                        {word}
+                                        {wordIndex < paragraphWords.length - 1 ? ' ' : ''}
+                                    </button>
+                                );
+                            })}
+                        </p>
+                    );
+                })}
+            </div>
+        </>
     );
 }

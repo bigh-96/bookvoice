@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PdfStage from './PdfStage';
 
@@ -10,7 +10,13 @@ vi.mock('react-pdf', () => ({
         }, [onLoadSuccess]);
         return <div data-testid="pdf-document-mock">{children}</div>;
     },
-    Page: (props) => (
+    Page: (props) => (props.pageText ? (
+        <>
+            {props.pageText.split(/\s+/).filter(Boolean).map((word) => (
+                <span key={word}>{word}</span>
+            ))}
+        </>
+    ) : (
         <div
             data-testid="pdf-page-mock"
             data-page-number={props.pageNumber}
@@ -19,7 +25,7 @@ vi.mock('react-pdf', () => ({
         >
             PDF page
         </div>
-    ),
+    )),
     pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
 }));
 
@@ -90,5 +96,45 @@ describe('PdfStage', () => {
                 disconnect() {}
             };
         }
+    });
+    it('uses one roving tab stop and activates PDF words from the keyboard', async () => {
+        const onWordActivate = vi.fn();
+        render(
+            <PdfStage
+                file={{ name: 'book.pdf' }}
+                pageNumber={1}
+                pageText="One two three"
+                displayZoom={1}
+                hasMeasuredTimings
+                onWordActivate={onWordActivate}
+            />
+        );
+        await waitFor(() => expect(document.querySelectorAll('[role="option"]').length).toBe(3));
+        const composite = document.querySelector('[role="listbox"]');
+        const words = [...document.querySelectorAll('[role="option"]')];
+        expect(composite).toHaveAttribute('tabindex', '0');
+        expect(composite).toHaveAttribute('aria-activedescendant', words[0].id);
+        expect(words.every((word) => word.getAttribute('tabindex') === '-1')).toBe(true);
+        fireEvent.keyDown(composite, { key: 'ArrowRight' });
+        fireEvent.keyDown(composite, { key: 'Enter' });
+        expect(onWordActivate).toHaveBeenCalledWith('two', 1);
+        fireEvent.click(words[2]);
+        expect(onWordActivate).toHaveBeenCalledWith('three', 2);
+    });
+    it('keeps PDF word activation unavailable without measured timings', async () => {
+        const onWordActivate = vi.fn();
+        render(
+            <PdfStage
+                file={{ name: 'book.pdf' }}
+                pageNumber={1}
+                pageText="One two three"
+                displayZoom={1}
+                onWordActivate={onWordActivate}
+            />
+        );
+        await waitFor(() => expect(document.querySelector('[role="listbox"]')).toHaveAttribute('aria-disabled', 'true'));
+        expect(document.querySelectorAll('[role="option"]').length).toBe(0);
+        fireEvent.keyDown(document.querySelector('[role="listbox"]'), { key: 'Enter' });
+        expect(onWordActivate).not.toHaveBeenCalled();
     });
 });

@@ -5,8 +5,8 @@
 // pre-wrap`, so every blank-line boundary in a `.txt` / `.epub` / `.md`
 // book vanished into a single space. The fix splits the text on blank
 // lines into one <p> per paragraph.
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
 import TextStage from './TextStage';
 
 describe('TextStage paragraph structure (F-12)', () => {
@@ -60,5 +60,37 @@ describe('TextStage paragraph structure (F-12)', () => {
         // Word is followed by an inline space character to preserve the
         // original whitespace between tokens; trim to compare cleanly.
         expect(current.textContent.trim()).toBe('quick');
+    });
+    it('uses one tab stop with roving focus and keyboard activation', () => {
+        const onWordActivate = vi.fn();
+        const { container } = render(
+            <TextStage
+                text="One two three"
+                pageNumber={1}
+                numPages={1}
+                displayZoom={1}
+                onWordActivate={onWordActivate}
+            />
+        );
+        const composite = container.querySelector('.text-page-column');
+        const words = [...container.querySelectorAll('.reader-word')];
+        expect(composite).toHaveAttribute('role', 'listbox');
+        expect(composite).toHaveAttribute('tabindex', '0');
+        expect(composite).toHaveAttribute('aria-label', 'Pronunciation controls for page 1 of 1');
+        expect(composite).toHaveAttribute('aria-describedby');
+        expect(words).toHaveLength(3);
+        expect(words.every((word) => word.getAttribute('tabindex') === '-1')).toBe(true);
+        expect(composite).toHaveAttribute('aria-activedescendant', words[0].id);
+
+        fireEvent.keyDown(composite, { key: 'ArrowRight' });
+        expect(composite).toHaveAttribute('aria-activedescendant', words[1].id);
+        expect(words[1]).toHaveClass('is-roving-active');
+        fireEvent.keyDown(composite, { key: 'End' });
+        expect(composite).toHaveAttribute('aria-activedescendant', words[2].id);
+        fireEvent.keyDown(composite, { key: 'Home' });
+        fireEvent.keyDown(composite, { key: 'Enter' });
+        fireEvent.keyDown(composite, { key: ' ' });
+        expect(onWordActivate).toHaveBeenNthCalledWith(1, 'One');
+        expect(onWordActivate).toHaveBeenNthCalledWith(2, 'One');
     });
 });

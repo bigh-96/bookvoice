@@ -150,6 +150,18 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+.text-page-column:focus-visible,
+.pdf-word-composite:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.reader-word.is-roving-active,
+.pdf-word-fragment.is-roving-active {
+  background: var(--signal-soft);
+  box-shadow: 0 0 0 1px var(--signal);
+}
+
 
 .reader-word.is-current-word {
   background: var(--signal-soft);
@@ -165,6 +177,11 @@
 
   .reader-word:focus-visible {
     outline: 2px solid CanvasText;
+  }
+  .reader-word.is-roving-active,
+  .pdf-word-fragment.is-roving-active {
+    background: Highlight;
+    color: HighlightText;
   }
 }
 
