@@ -147,6 +147,8 @@ public sealed class DesktopPolicyTests
         Assert.Equal(BackendOutcome.Restartable, BackendOutcomePolicy.Classify(true, false, false));
         Assert.True(BackendOutcomePolicy.CanRestart(0, 1));
         Assert.False(BackendOutcomePolicy.CanRestart(1, 1));
+        Assert.True(BackendOutcomePolicy.RequiresCleanup(BackendOutcome.Fatal));
+        Assert.False(BackendOutcomePolicy.RequiresCleanup(BackendOutcome.Restartable));
     }
 
     private static string CurrentSid() =>

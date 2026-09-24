@@ -90,6 +90,10 @@ internal sealed class BackendHost : IDisposable
                 }
                 if (outcome.Outcome == BackendOutcome.Fatal)
                 {
+                    if (BackendOutcomePolicy.RequiresCleanup(outcome.Outcome))
+                    {
+                        KillTree();
+                    }
                     Fail(outcome.Error ?? "The reading service could not start.");
                     return;
                 }
@@ -142,6 +146,7 @@ internal sealed class BackendHost : IDisposable
         catch (Exception ex)
         {
             ShellLog.Write($"backend host failed:{Environment.NewLine}{ex}");
+            KillTree();
             Fail(ex.Message);
         }
     }
@@ -217,6 +222,7 @@ internal sealed class BackendHost : IDisposable
         // user actually saw and the final message is consistent with the log.
         if (!BackendOutcomePolicy.CanRestart(_restarts, MaxRestarts))
         {
+            KillTree();
             Fail($"Reading service kept failing; gave up after {MaxRestarts} restarts.");
             return false;
         }

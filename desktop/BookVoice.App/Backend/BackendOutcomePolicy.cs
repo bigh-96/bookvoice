@@ -15,5 +15,7 @@ internal static class BackendOutcomePolicy
         : processExitedEarly ? BackendOutcome.Restartable
         : BackendOutcome.Restartable;
 
+
+    public static bool RequiresCleanup(BackendOutcome outcome) => outcome == BackendOutcome.Fatal;
     public static bool CanRestart(int restartCount, int maxRestarts) => restartCount < maxRestarts;
 }
