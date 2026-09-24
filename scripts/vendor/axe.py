@@ -37,11 +37,11 @@ AXE_SOURCE_URL = (
 
 
 def expected_path() -> Path:
-    return VENDOR_DIR / f"axe.min.js"
+    return VENDOR_DIR / "axe.min.js"
 
 
 def expected_hash_path() -> Path:
-    return VENDOR_DIR / f"axe.min.js.sha256"
+    return VENDOR_DIR / "axe.min.js.sha256"
 
 
 def _sha256_bytes(data: bytes) -> str:
