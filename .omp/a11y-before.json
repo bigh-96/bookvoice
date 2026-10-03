@@ -1,0 +1,904 @@
+{
+  "summary": {
+    "routesScanned": 10,
+    "violationsByRoute": {
+      "/": 7,
+      "/library": 7,
+      "/reader": 7,
+      "/studio": 9,
+      "/settings": 11
+    }
+  },
+  "report": {
+    "routes": [
+      {
+        "route": "/",
+        "mode": "light",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 3,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "#home-actions-heading"
+                ],
+                "html": "<h2 class=\"home-section-heading\" id=\"home-actions-heading\">Start something new</h2>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.33 (foreground color: #77736c, background color: #f7f5f1, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/",
+        "mode": "dark",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 7,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".is-active > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Home</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.21 (foreground color: #3a5a78, background color: #212222, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[title=\"Your books\"] > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Library</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Scan</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item:nth-child(3) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Studio</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-footer > .sidebar-item > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Settings</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/library",
+        "mode": "light",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 3,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".hint"
+                ],
+                "html": "<p class=\"hint\">Books open straight into the player. Everything stays on this computer.</p>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.33 (foreground color: #77736c, background color: #f7f5f1, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/library",
+        "mode": "dark",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 7,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-item:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Home</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".is-active > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Library</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.21 (foreground color: #3a5a78, background color: #212222, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Scan</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item:nth-child(3) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Studio</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-footer > .sidebar-item > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Settings</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/reader",
+        "mode": "light",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 3,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "p"
+                ],
+                "html": "<p class=\"reader-open-hint\">PDF, EPUB, and text files. Books you open are added to your library.</p>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.33 (foreground color: #77736c, background color: #f7f5f1, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/reader",
+        "mode": "dark",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 7,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-item:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Home</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[title=\"Your books\"] > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Library</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Scan</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item:nth-child(3) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Studio</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-footer > .sidebar-item > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Settings</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/studio",
+        "mode": "light",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 2,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/studio",
+        "mode": "dark",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 9,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-item[type=\"button\"]:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Home</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[title=\"Your books\"] > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Library</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item[type=\"button\"]:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Scan</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".is-active > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Studio</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.21 (foreground color: #3a5a78, background color: #212222, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-footer > .sidebar-item[type=\"button\"] > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Settings</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "small"
+                ],
+                "html": "<small>Project</small>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.17 (foreground color: #6c6963, background color: #1c1a17, font size: 8.1pt (10.8333px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "#studio-sidebar-active-name"
+                ],
+                "html": "<strong id=\"studio-sidebar-active-name\">No project</strong>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.17 (foreground color: #6c6963, background color: #1c1a17, font size: 9.8pt (13px), font weight: bold). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/settings",
+        "mode": "light",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 6,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.01 (foreground color: #99948b, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".hint"
+                ],
+                "html": "<p class=\"hint\">Appearance follows this browser; everything else follows this computer.</p>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.33 (foreground color: #77736c, background color: #f7f5f1, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"Paper\"] > .appearance-mode-copy > small"
+                ],
+                "html": "<small>Warm, quiet light</small>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.04 (foreground color: #77736c, background color: #ebeef1, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"Night\"] > .appearance-mode-copy > small"
+                ],
+                "html": "<small>Low-light listening</small>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.03 (foreground color: #77736c, background color: #efede8, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"System\"] > .appearance-mode-copy > small"
+                ],
+                "html": "<small>Follow this device</small>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.03 (foreground color: #77736c, background color: #efede8, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "route": "/settings",
+        "mode": "dark",
+        "violations": [
+          {
+            "id": "color-contrast",
+            "ruleId": "color-contrast",
+            "impact": "serious",
+            "help": "Elements must meet minimum color contrast ratio thresholds",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/color-contrast?application=axeAPI",
+            "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+            "nodeCount": 11,
+            "nodes": [
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Listen</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(1) > .sidebar-item[type=\"button\"]:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Home</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[title=\"Your books\"] > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Library</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-nav-group-label"
+                ],
+                "html": "<span class=\"sidebar-nav-group-label\">Create</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.3 (foreground color: #716d66, background color: #1e1c19, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item[type=\"button\"]:nth-child(2) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Scan</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  ".sidebar-nav-group:nth-child(2) > .sidebar-item[type=\"button\"]:nth-child(3) > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Studio</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.1 (foreground color: #6c6963, background color: #1e1c19, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-current=\"page\"] > .sidebar-item-label"
+                ],
+                "html": "<span class=\"sidebar-item-label\">Settings</span>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.21 (foreground color: #3a5a78, background color: #212222, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"Night\"] > .appearance-mode-copy > strong"
+                ],
+                "html": "<strong>Night</strong>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 1.03 (foreground color: #ece9e3, background color: #efede8, font size: 9.8pt (13px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"Night\"] > .appearance-mode-copy > small"
+                ],
+                "html": "<small>Low-light listening</small>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.61 (foreground color: #98938a, background color: #efede8, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"System\"] > .appearance-mode-copy > strong"
+                ],
+                "html": "<strong>System</strong>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 1.03 (foreground color: #ece9e3, background color: #efede8, font size: 9.8pt (13px), font weight: bold). Expected contrast ratio of 4.5:1"
+              },
+              {
+                "target": [
+                  "button[aria-label=\"System\"] > .appearance-mode-copy > small"
+                ],
+                "html": "<small>Follow this device</small>",
+                "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.61 (foreground color: #98938a, background color: #efede8, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "keyboardTraversals": {
+      "/": [
+        {
+          "tag": "a",
+          "id": null,
+          "name": "Skip to main content",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Home",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Library",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Scan",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Studio",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Settings",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Switch to dark mode",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Add a book",
+          "role": null
+        },
+        {
+          "tag": "input",
+          "id": null,
+          "name": "Choose a book file to add",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Open scanner",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Open Studio",
+          "role": null
+        }
+      ],
+      "/library": [
+        {
+          "tag": "a",
+          "id": null,
+          "name": "Skip to main content",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Home",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Library",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Scan",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Studio",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Settings",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Switch to dark mode",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Add a book",
+          "role": null
+        },
+        {
+          "tag": "input",
+          "id": null,
+          "name": "Choose a book file to add",
+          "role": null
+        }
+      ],
+      "/reader": [
+        {
+          "tag": "a",
+          "id": null,
+          "name": "Skip to main content",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Home",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Library",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Scan",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Studio",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Settings",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Switch to dark mode",
+          "role": null
+        },
+        {
+          "tag": "input",
+          "id": "reader-upload",
+          "name": "Choose a book file",
+          "role": null
+        }
+      ],
+      "/studio": [
+        {
+          "tag": "a",
+          "id": null,
+          "name": "Skip to main content",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Home",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Library",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Scan",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Studio",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Settings",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Switch to dark mode",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Show project list",
+          "role": null
+        },
+        {
+          "tag": "input",
+          "id": "studio-project-name",
+          "name": null,
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Create",
+          "role": null
+        }
+      ],
+      "/settings": [
+        {
+          "tag": "a",
+          "id": null,
+          "name": "Skip to main content",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Home",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Library",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Scan",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Studio",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Settings",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Switch to dark mode",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Paper",
+          "role": "radio"
+        },
+        {
+          "tag": "select",
+          "id": null,
+          "name": "AutoCUDA (GPU)CPU",
+          "role": null
+        },
+        {
+          "tag": "select",
+          "id": "voice-select",
+          "name": "BookVoice Natural",
+          "role": null
+        },
+        {
+          "tag": "button",
+          "id": null,
+          "name": "Refresh voices",
+          "role": null
+        },
+        {
+          "tag": "input",
+          "id": null,
+          "name": null,
+          "role": null
+        }
+      ]
+    }
+  }
+}
