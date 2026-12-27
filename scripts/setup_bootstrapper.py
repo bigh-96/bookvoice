@@ -50,7 +50,7 @@ def _resolve_release_version() -> str:
 
 RELEASE_VERSION = _resolve_release_version()
 DEFAULT_MANIFEST_URL = (
-    f"https://github.com/{REPOSITORY}/releases/download/"
+    "https://github.com/bigh-96/bookvoice/releases/download/"
     f"v{RELEASE_VERSION}/release-assets.json"
 )
 

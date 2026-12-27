@@ -36,7 +36,7 @@ from pathlib import Path
 
 APP_NAME = "BookVoice"
 LAUNCHER_EXE = "Launcher.exe"
-REPOSITORY_URL = "https://github.com/hussamsoft/bookvoice/releases"
+REPOSITORY_URL = "https://github.com/bigh-96/bookvoice/releases"
 
 INSTALL_KEY = r"Software\BookVoice\Install"
 ASSOC_COMMAND_KEY = r"Software\Classes\BookVoice.PreparedBook\shell\open\command"
