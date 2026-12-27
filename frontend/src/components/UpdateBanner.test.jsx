@@ -16,7 +16,7 @@ const base = {
     updateAvailable: true,
     supported: true,
     enabled: true,
-    releaseUrl: 'https://github.com/hussamsoft/bookvoice/releases/tag/v2.7.0',
+    releaseUrl: 'https://github.com/bigh-96/bookvoice/releases/tag/v2.7.0',
     error: null,
     download: { state: 'idle' },
 };

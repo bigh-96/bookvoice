@@ -44,7 +44,9 @@ def _https_url(value: str) -> str:
         raise ValueError("Only HTTPS URLs are allowed for updates.")
     return url
 
-REPOSITORY = "hussamsoft/bookvoice"
+REPOSITORY = "bigh-96/bookvoice"
+# Installed versions compare this id. It keeps the owner's GitHub name from before December 26, 2026.
+MANIFEST_REPOSITORY = "hussamsoft/bookvoice"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPOSITORY}/releases"
 LAUNCHER_ASSET = "BookVoice-Launcher.exe"
@@ -279,7 +281,7 @@ def _fetch_manifest(tag: str) -> dict:
         raise RuntimeError("The release manifest was not an object.")
     if (
         manifest.get("schemaVersion") != 1
-        or manifest.get("repository") != REPOSITORY
+        or manifest.get("repository") != MANIFEST_REPOSITORY
         or manifest.get("tag") != tag
         or f"v{manifest.get('version')}" != tag
     ):

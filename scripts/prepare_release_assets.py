@@ -55,7 +55,7 @@ def build_manifest(*, root: Path = ROOT, installer: Path = INSTALLER) -> dict:
         "schemaVersion": 1,
         "version": version,
         "tag": f"v{version}",
-        "repository": "hussamsoft/bookvoice",
+        "repository": "hussamsoft/bookvoice",  # Compared by installed versions, see setup_bootstrapper.py
         "products": {
             key: {"msi": name, "cabinets": [path.name for path in cabinets]}
             for key, name in products.items()

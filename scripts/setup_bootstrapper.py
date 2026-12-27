@@ -20,7 +20,9 @@ def _https_url(value: str) -> str:
     return url
 
 
-REPOSITORY = "hussamsoft/bookvoice"
+REPOSITORY = "bigh-96/bookvoice"
+# Installed versions compare this id. It keeps the owner's GitHub name from before December 26, 2026.
+MANIFEST_REPOSITORY = "hussamsoft/bookvoice"
 
 
 def _resolve_release_version() -> str:
@@ -253,7 +255,7 @@ def resolve_latest_tag() -> str:
 def validate_manifest(manifest: dict, expected_version: str | None = None) -> None:
     version = expected_version or RELEASE_VERSION
     if (
-        manifest.get("repository") != REPOSITORY
+        manifest.get("repository") != MANIFEST_REPOSITORY
         or manifest.get("schemaVersion") != 1
         or manifest.get("version") != version
         or manifest.get("tag") != f"v{version}"

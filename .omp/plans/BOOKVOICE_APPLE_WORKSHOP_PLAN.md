@@ -8,7 +8,7 @@ The product still feels like several equal feature workspaces rather than one co
 
 Official research supports this direction without copying Apple assets or exact layouts. Apple’s HIG prioritizes content over chrome, consistent mental models across adaptive layouts, concise feedback, purposeful motion, 44-point hit regions, accessibility, and materials reserved for genuinely floating surfaces. Apple Books demonstrates the player pattern to borrow: current section, playhead, play/pause, scrub, skip, speed, sleep timer, chapter navigation, and a mini-player. The implementation will use Apple-inspired interaction quality with BookVoice’s own Vellum & Signal identity, not Apple trademarks, proprietary fonts, or a visual clone.
 
-Sources: `README.md`; `https://github.com/hussamsoft/bookvoice`; `https://api.github.com/repos/hussamsoft/bookvoice`; `https://api.github.com/repos/hussamsoft/bookvoice/releases/latest`; `https://developer.apple.com/design/human-interface-guidelines/`; `https://developer.apple.com/design/human-interface-guidelines/motion`; `https://developer.apple.com/design/human-interface-guidelines/accessibility`; `https://support.apple.com/guide/iphone/iphac1971248/ios`.
+Sources: `README.md`; `https://github.com/bigh-96/bookvoice`; `https://api.github.com/repos/bigh-96/bookvoice`; `https://api.github.com/repos/bigh-96/bookvoice/releases/latest`; `https://developer.apple.com/design/human-interface-guidelines/`; `https://developer.apple.com/design/human-interface-guidelines/motion`; `https://developer.apple.com/design/human-interface-guidelines/accessibility`; `https://support.apple.com/guide/iphone/iphac1971248/ios`.
 
 ## Approach
 

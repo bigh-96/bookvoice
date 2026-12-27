@@ -131,7 +131,7 @@ class ManifestTrustTests(unittest.TestCase):
     def _manifest(self, **overrides):
         manifest = {
             "schemaVersion": 1,
-            "repository": update_service.REPOSITORY,
+            "repository": update_service.MANIFEST_REPOSITORY,
             "version": "2.7.0",
             "tag": "v2.7.0",
             "assets": {update_service.LAUNCHER_ASSET: {"size": 10, "sha256": "ab"}},
@@ -183,7 +183,7 @@ class HandoffTests(unittest.TestCase):
         payload = b"ok"
         manifest = {
             "schemaVersion": 1,
-            "repository": update_service.REPOSITORY,
+            "repository": update_service.MANIFEST_REPOSITORY,
             "version": "2.7.0",
             "tag": "v2.7.0",
             "assets": {update_service.LAUNCHER_ASSET: {
